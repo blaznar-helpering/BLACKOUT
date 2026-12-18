@@ -13,6 +13,9 @@ This is a practical prototype route, not a claim that a browser build already ma
 ## Current playable slice
 
 - Main menu with New Game, Continue, Settings, and Credits.
+- A short non-graphic opening prologue: late-night grocery trip, midnight drive, collision with a drunk/reckless truck driver, and fade to black.
+- A first-person wake-up point in a researcher recovery bay inside the facility, with a medical bed and monitor props.
+- The protagonist is established as a scientist already employed at the facility; the unexplained transition after the collision remains a mystery.
 - A first-person research-facility corridor.
 - Keyboard movement and mouse look on desktop browsers.
 - Touch joystick, drag-to-look, Run, and Use controls on touch devices.
