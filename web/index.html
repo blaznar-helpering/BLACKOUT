@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d12">
+<title>BLACKOUT — The Incident (Prototype)</title>
+<style>
+:root{color-scheme:dark;--bg:#080d12;--panel:rgba(7,13,19,.94);--line:#29414b;--cyan:#8eeeff;--muted:#9aabb2}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Inter,system-ui,Segoe UI,sans-serif;color:#e8f3f5}canvas{display:block;width:100%;height:100%;touch-action:none}
+#game{position:fixed;inset:0}#hud{position:absolute;inset:0;pointer-events:none;display:none}
+#topline{position:absolute;top:18px;left:20px;text-shadow:0 2px 8px #000;font-size:12px;letter-spacing:.18em;color:#b6cbd1}
+#objective{position:absolute;top:48px;left:20px;max-width:min(420px,75vw);font-size:14px;text-shadow:0 2px 8px #000}
+#crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;border:1px solid #d9faff;border-radius:50%;transform:translate(-50%,-50%);opacity:.85}
+#hint{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:8px 12px;background:#061016c9;border:1px solid #52717b;border-radius:6px;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+#save{position:absolute;right:20px;top:20px;color:#b4e8ed;font-size:11px;letter-spacing:.14em;opacity:0;transition:opacity .3s}
+#menu,#modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#17252bdc,#05090df5 72%);padding:22px}
+.panel{width:min(520px,100%);padding:clamp(22px,5vw,42px);background:var(--panel);border:1px solid #2c4852;box-shadow:0 24px 90px #000a;backdrop-filter:blur(12px)}
+.kicker{font-size:10px;letter-spacing:.32em;color:#83d9e7;text-transform:uppercase}
+h1{font-size:clamp(42px,10vw,76px);letter-spacing:.12em;line-height:1;margin:14px 0 8px;font-weight:800}
+.subtitle{color:#a7bac0;font-size:13px;line-height:1.6;margin:0 0 26px}
+button{font:inherit;cursor:pointer;color:#eafaff;background:#10232b;border:1px solid #41616b;border-radius:4px;padding:13px 16px;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+button:active{transform:translateY(1px)}button.primary{background:#b5edf4;color:#071116;border-color:#d6fbff;font-weight:800}
+button:disabled{opacity:.35;cursor:not-allowed}
+.menu-actions{display:grid;gap:9px}.foot{margin-top:24px;color:#71858c;font-size:10px;line-height:1.6;letter-spacing:.08em}
+#modal{display:none;background:#02070bd9}.modalbox{width:min(540px,100%);padding:28px;background:#091218;border:1px solid #42616b;box-shadow:0 20px 80px #000}
+.modalbox h2{font-size:20px;letter-spacing:.12em;margin:0 0 12px}.modalbox p{font-size:14px;color:#c2d1d5;line-height:1.7;white-space:pre-line}.modalbox button{margin-top:14px}
+#mobile{display:none;position:absolute;inset:0;pointer-events:none}
+#stick{position:absolute;left:22px;bottom:26px;width:118px;height:118px;border-radius:50%;background:#07131a88;border:1px solid #b5eaf044;pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:34px;top:34px;width:48px;height:48px;border-radius:50%;background:#9be7f044;border:1px solid #b9f4ff99}
+#lookzone{position:absolute;right:0;top:12%;width:58%;height:68%;pointer-events:auto;touch-action:none}
+#interact{position:absolute;right:22px;bottom:30px;pointer-events:auto;border-radius:50%;width:76px;height:76px;padding:0;background:#0b242bc9;border-color:#9ce8f088;font-size:9px}
+#run{position:absolute;right:112px;bottom:32px;pointer-events:auto;padding:13px 12px;background:#0b242bba}
+#pause{position:absolute;right:18px;top:16px;pointer-events:auto;padding:9px 12px}
+@media(pointer:coarse){#mobile{display:block}#hint{display:none}}
+@media(max-width:560px){#topline{top:12px;left:12px;font-size:10px}#objective{top:36px;left:12px;font-size:12px}#save{top:12px;right:12px}#pause{top:12px;right:12px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="menu">
+ <div class="panel">
+  <div class="kicker">A story-driven sci-fi horror prototype</div>
+  <h1>BLACKOUT</h1>
+  <p class="subtitle">THE INCIDENT · CHAPTER 01<br>Research Facility // Internal access only</p>
+  <div class="menu-actions">
+   <button class="primary" id="newGame">New Game</button>
+   <button id="continue" disabled>Continue</button>
+   <button id="settings">Settings</button>
+   <button id="credits">Credits</button>
+  </div>
+  <div class="foot">PROTOTYPE BUILD · FICTIONAL ENVIRONMENT · PROGRESS SAVES LOCALLY ON THIS DEVICE</div>
+ </div>
+</div>
+<div id="modal"><div class="modalbox"><h2 id="modalTitle">NOTICE</h2><p id="modalText"></p><button class="primary" id="modalClose">Close</button></div></div>
+<div id="hud">
+ <div id="topline">BLACKOUT // THE INCIDENT</div><div id="objective">OBJECTIVE — Reach the security terminal.</div>
+ <div id="crosshair"></div><div id="hint">[ E ] INTERACT</div><div id="save">PROGRESS SAVED</div>
+ <button id="pause">PAUSE</button>
+</div>
+<div id="mobile">
+ <div id="stick"><div id="knob"></div></div><div id="lookzone"></div>
+ <button id="interact">USE</button><button id="run">RUN</button>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const root=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070d12);scene.fog=new THREE.FogExp2(0x091218,.035);
+const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.08,100);camera.position.set(0,1.65,8);
+const renderer=new THREE.WebGLRenderer({antialias:innerWidth>900,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9bbdc9,0x10171c,1.05));
+const cameraLight=new THREE.PointLight(0x9bd9e8,1.0,9);cameraLight.position.set(0,1.55,0);camera.add(cameraLight);scene.add(camera);
+const mats={floor:new THREE.MeshStandardMaterial({color:0x29343a,roughness:.88}),wall:new THREE.MeshStandardMaterial({color:0x263238,roughness:.9}),dark:new THREE.MeshStandardMaterial({color:0x101a20,roughness:.8}),metal:new THREE.MeshStandardMaterial({color:0x52636a,metalness:.72,roughness:.45}),glass:new THREE.MeshStandardMaterial({color:0x6b9ba1,emissive:0x102d32,roughness:.25}),light:new THREE.MeshBasicMaterial({color:0x9cecff}),red:new THREE.MeshBasicMaterial({color:0xff4b3e}),photo:new THREE.MeshStandardMaterial({color:0xd2cbb9,roughness:1})};
+function box(name,x,y,z,sx,sy,sz,mat,opts={}){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.name=name;m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;scene.add(m);if(opts.interactive)interactables.push(m);return m}
+const interactables=[];const lights=[];
+box('floor',0,-.15,-9,10,.3,52,mats.floor);
+box('ceiling',0,3.45,-9,10,.25,52,mats.dark);
+box('left wall',-5,1.6,-9,.25,3.4,52,mats.wall);box('right wall',5,1.6,-9,.25,3.4,52,mats.wall);
+for(let z=12;z>-34;z-=5){
+ box('ceiling beam',0,3.22,z,10,.22,.22,mats.dark);
+ box('overhead light',0,3.08,z-1,1.6,.06,.28,mats.light);
+ const l=new THREE.PointLight(0x91cbd8,1.25,11);l.position.set(0,2.8,z-1);scene.add(l);lights.push(l);
+ box('wall panel',-4.84,1.7,z-2,.06,1.1,1.3,mats.metal);
+ box('wall panel',4.84,1.7,z-2,.06,1.1,1.3,mats.metal);
+}
+for(let i=0;i<5;i++){const x=i%2===0?-3.6:3.6,z=4-i*6;box('equipment crate',x,.65,z,1.2,1.3,1.1,mats.dark);box('crate stripe',x,.67,z-.56,1.22,.08,.025,mats.metal)}
+// A framed staff photograph: a visual clue, deliberately unexplained.
+const frame=box('photograph frame',-2.25,1.8,1.5,.95,1.15,.12,mats.metal,{interactive:true});
+const photo=box('staff photograph',-2.25,1.8,1.425,.78,.96,.025,mats.photo,{interactive:true});
+const portrait=new THREE.Group();portrait.position.set(-2.25,1.8,1.39);scene.add(portrait);
+for(let i=0;i<3;i++){const head=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),new THREE.MeshStandardMaterial({color:[0x8a9a9b,0x9b8f82,0x778b8c][i]}));head.position.set((i-1)*.22,.18,0);portrait.add(head);const body=new THREE.Mesh(new THREE.BoxGeometry(.16,.3,.08),mats.metal);body.position.set((i-1)*.22,-.08,0);portrait.add(body)}
+// The tiny shape at the far edge is only a strange photographic detail; no explanation is given.
+const tiny=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0x080b0e}));tiny.position.set(.32,.32,.015);portrait.add(tiny);
+box('terminal stand',2.2,.7,-5,1.1,1.4,.8,mats.dark);
+const terminal=box('security terminal',2.2,1.65,-5,.92,.55,.12,mats.glass,{interactive:true});
+const terminalScreen=box('terminal screen',2.2,1.65,-4.925,.82,.43,.02,new THREE.MeshBasicMaterial({color:0x0a555d}));
+box('terminal status',2.2,1.27,-4.91,.18,.045,.025,mats.red);
+const door=box('sealed bulkhead',0,1.55,-15,4.6,3.1,.35,mats.metal);
+box('door stripe',0,1.7,-14.8,3.7,.12,.04,mats.red);
+const checkpoint=box('checkpoint beacon',-3.8,.5,-24,.35,1,.35,new THREE.MeshStandardMaterial({color:0x154d4c,emissive:0x0c7773}));
+const beaconLight=new THREE.PointLight(0x30e5ca,1.4,6);beaconLight.position.set(-3.8,1.3,-24);scene.add(beaconLight);
+for(let z=-18;z>-31;z-=4){box('far wall detail',-4.82,1.4,z,.05,1,.9,mats.metal);box('far wall detail',4.82,1.4,z,.05,1,.9,mats.metal)}
+const clock=new THREE.Clock();let started=false,unlocked=false,checkpointReached=false,photoRead=false,move={x:0,y:0},running=false,lookPointer=null,lastSave=0;
+const state={x:0,z:8,yaw:0,pitch:0,objective:0,photoRead:false,unlocked:false,checkpoint:false};
+const menu=document.getElementById('menu'),hud=document.getElementById('hud'),modal=document.getElementById('modal'),hint=document.getElementById('hint'),objective=document.getElementById('objective'),continueBtn=document.getElementById('continue');
+const saveKey='blackout-prototype-save-v1';try{continueBtn.disabled=!localStorage.getItem(saveKey)}catch{}
+function showModal(title,text){document.getElementById('modalTitle').textContent=title;document.getElementById('modalText').textContent=text;modal.style.display='flex';}
+document.getElementById('modalClose').onclick=()=>modal.style.display='none';
+function save(){try{const payload={x:camera.position.x,z:camera.position.z,yaw,pitch,objective:state.objective,photoRead,unlocked,checkpointReached};localStorage.setItem(saveKey,JSON.stringify(payload));continueBtn.disabled=false;const s=document.getElementById('save');s.style.opacity=1;setTimeout(()=>s.style.opacity=0,1200)}catch{}}
+let yaw=0,pitch=0;
+function restore(){try{const d=JSON.parse(localStorage.getItem(saveKey)||'null');if(!d)return false;camera.position.set(d.x??0,1.65,d.z??8);yaw=d.yaw??0;pitch=d.pitch??0;state.objective=d.objective??0;photoRead=!!d.photoRead;unlocked=!!d.unlocked;checkpointReached=!!d.checkpointReached;if(unlocked){door.visible=false}updateObjective();return true}catch{return false}}
+function updateObjective(){objective.textContent=state.objective===0?'OBJECTIVE — Reach the security terminal.':state.objective===1?'OBJECTIVE — Find a way through the sealed bulkhead.':state.objective===2?'OBJECTIVE — Reach the marked checkpoint.':'CHAPTER 01 — PROTOTYPE SECTION COMPLETE';}
+function begin(load){if(load&&!restore()){showModal('SAVE NOT FOUND','No valid local save was found. Start a new game instead.');return}if(!load){camera.position.set(0,1.65,8);yaw=0;pitch=0;state.objective=0;photoRead=false;unlocked=false;checkpointReached=false;door.visible=true;terminalScreen.material.color.set(0x0a555d);mats.red.color.set(0xff4b3e);try{localStorage.removeItem(saveKey)}catch{}}
+ camera.rotation.order='YXZ';menu.style.display='none';hud.style.display='block';started=true;updateObjective();renderer.domElement.requestPointerLock?.();if(matchMedia('(pointer:coarse)').matches)document.getElementById('mobile').style.display='block';}
+document.getElementById('newGame').onclick=()=>begin(false);continueBtn.onclick=()=>begin(true);
+document.getElementById('settings').onclick=()=>showModal('SETTINGS','Prototype settings\n• Graphics: Balanced (adaptive pixel ratio)\n• Look sensitivity: default\n• Audio: ambient sound is not yet implemented\n\nFull graphics, audio and accessibility settings will be added as the playable slice grows.');
+document.getElementById('credits').onclick=()=>showModal('CREDITS','BLACKOUT\nAn original game concept.\nPrototype implementation: BLACKOUT development team.\n\nContributor credits will be added when confirmed.');
+document.getElementById('pause').onclick=()=>{document.exitPointerLock?.();started=false;menu.style.display='flex';hud.style.display='none';save()};
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started&&!matchMedia('(pointer:coarse)').matches){started=false;menu.style.display='flex';hud.style.display='none';save()}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.25,Math.min(1.25,pitch))}});
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'||e.code==='Enter')interact();if(e.code==='Escape'&&started){started=false;menu.style.display='flex';hud.style.display='none';save()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+function interact(){if(!started)return;const origin=camera.position.clone(),dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),ray=new THREE.Raycaster(origin,dir,0,3.2);const hits=ray.intersectObjects(interactables,false);if(!hits.length)return;const obj=hits[0].object;
+ if(obj===photo||obj===frame){photoRead=true;state.objective=Math.max(state.objective,1);showModal('STAFF PHOTOGRAPH','A faded photograph of facility staff.\nEveryone is smiling for the camera.\n\nAt the far edge, a small dark shape appears behind the group. The image is too damaged to identify it.');updateObjective();save()}
+ else if(obj===terminal){if(!unlocked){unlocked=true;state.objective=2;terminalScreen.material.color.set(0x35d6b5);door.visible=false;showModal('SECURITY OVERRIDE','ACCESS GRANTED.\n\nThe bulkhead unlocks with a heavy mechanical sound. A checkpoint marker is active beyond it.');updateObjective();save()}else showModal('SECURITY TERMINAL','BULKHEAD OVERRIDE: COMPLETE.')}
+}
+document.getElementById('interact').onclick=interact;
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),scale=Math.min(1,46/(len||1));move.x=dx/46*scale;move.y=dy/46*scale;knob.style.transform='translate('+move.x*38+'px,'+move.y*38+'px)'}function resetStick(){stickId=null;move={x:0,y:0};knob.style.transform=''}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+const lookzone=document.getElementById('lookzone');let lookId=null,lastX=0,lastY=0;lookzone.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;lookzone.setPointerCapture(lookId)});lookzone.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!started)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.004))});lookzone.addEventListener('pointerup',()=>lookId=null);lookzone.addEventListener('pointercancel',()=>lookId=null);
+document.getElementById('run').addEventListener('pointerdown',()=>running=true);['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('run').addEventListener(ev,()=>running=false));
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){camera.rotation.set(pitch,yaw,0,'YXZ');const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-move.y;const strafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+move.x;const speed=(keys.ShiftLeft||running?5.2:3.1)*dt;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;camera.position.x=THREE.MathUtils.clamp(camera.position.x+dx,-4.1,4.1);camera.position.z=THREE.MathUtils.clamp(camera.position.z+dz,-31,11.5);
+ const ray=new THREE.Raycaster(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),0,3.2);hint.style.opacity=ray.intersectObjects(interactables,false).length?'1':'0';
+ if(unlocked&&!checkpointReached&&camera.position.z< -22){checkpointReached=true;state.objective=3;updateObjective();showModal('CHECKPOINT REACHED','You reached the next secured section.\n\nThis prototype segment is complete. Your progress has been saved.');save()}
+ if(performance.now()-lastSave>120000){save();lastSave=performance.now()}
+ }renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+</script>
+</body>
+</html>
