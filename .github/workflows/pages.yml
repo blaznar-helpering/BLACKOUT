@@ -2,6 +2,9 @@ name: BLACKOUT prototype deployment
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - prototype/web-first-playable
 
 permissions:
   contents: read
