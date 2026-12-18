@@ -1,8 +1,8 @@
 # BLACKOUT
 
-BLACKOUT is a first-person, linear sci-fi horror/action game planned for **PC and Android**. The campaign is told through chapters, with a cinematic atmosphere, exploration, environmental storytelling, mysteries, and major monster encounters.
+BLACKOUT is an original first-person sci-fi horror/action game planned for **PC and Android**. The campaign is told through chapters, with cinematic atmosphere, exploration, environmental storytelling, mysteries, and major monster encounters.
 
-This repository is for the **normal BLACKOUT game**. It is separate from the abandoned universal visual-script experiment.
+This repository is for the **main BLACKOUT game**. It is separate from the abandoned universal visual-script experiment.
 
 ## Development approach
 
@@ -12,6 +12,7 @@ This repository is for the **normal BLACKOUT game**. It is separate from the aba
 - Plan for PC and Android controls and performance.
 - Stream or unload world sections that are not needed, rather than keeping the entire world active.
 - Add autosaves at sensible intervals and at important checkpoints.
+- Keep implementation status honest: planned, implemented, deployed, and device-tested are different states.
 
 ## Campaign
 
@@ -24,7 +25,15 @@ See:
 - [Main Menu, Saves, and Settings](docs/MENU_SAVE_SETTINGS.md)
 - [Core Gameplay Systems](docs/CORE_GAMEPLAY_SYSTEMS.md)
 - [Campaign Roadmap](docs/CAMPAIGN_ROADMAP.md)
+- [Browser Prototype](docs/WEB_PROTOTYPE.md)
 
-## Current status
+## Current implementation
 
-**Pre-production documentation started.** No playable build or runtime-tested game code is claimed yet. The engine has not been selected, so implementation code will wait until that decision is made.
+The `prototype/web-first-playable` branch contains an initial browser-based 3D prototype in `web/`, using Three.js. It includes a small Chapter 1 facility slice, desktop and touchscreen controls, a photograph clue, a security terminal, a bulkhead, a checkpoint, and local browser saving.
+
+The prototype is a greybox and is **not yet runtime-tested on the target Android device**. It is not a complete chapter, native APK, or finished PC build. GitHub Pages deployment is configured in `.github/workflows/pages.yml`; a successful workflow run and a working Pages URL are still required before calling it deployed.
+
+## Development branches
+
+- `main`: story and technical planning.
+- `prototype/web-first-playable`: initial browser-based playable slice.
