@@ -216,6 +216,32 @@ for(let z=6;z>-29;z-=6){
 }
 box('sector sign backing',0,2.55,-10.8,2.2,.42,.08,mats.dark);
 box('sector sign glow',0,2.55,-10.74,1.75,.08,.025,mats.light);
+// Additional 3D research-facility dressing: layered wall ribs, observation glass,
+ // floor insets, ceiling service modules and illuminated hazard housings.
+ const ribMat=new THREE.MeshStandardMaterial({color:0x18262d,metalness:.55,roughness:.62});
+ const insetMat=new THREE.MeshStandardMaterial({color:0x34464d,metalness:.35,roughness:.72});
+ const glowMat=new THREE.MeshStandardMaterial({color:0x6edce8,emissive:0x17616c,emissiveIntensity:1.15,roughness:.35});
+ for(const side of [-1,1]){
+  for(let z=10;z>-30;z-=5){
+   box('structural wall rib',side*4.72,1.65,z,.18,3.15,.22,ribMat);
+   box('wall inset panel',side*4.70,1.72,z-1.35,.035,1.05,1.7,insetMat);
+   box('panel status strip',side*4.675,2.35,z-1.35,.025,.035,.82,glowMat);
+  }
+ }
+ for(let z=8;z>-29;z-=7){
+  box('ceiling service housing',0,3.22,z,2.8,.16,.85,ribMat);
+  box('ceiling light diffuser',0,3.12,z-.08,1.85,.035,.36,glowMat);
+  for(const x of [-1.65,1.65])box('ceiling bolt housing',x,3.12,z,.12,.12,.52,mats.metal);
+  box('floor access plate',0,.012,z-2.4,1.25,.025,1.05,insetMat);
+  for(const x of [-.48,.48])box('floor plate seam',x,.03,z-2.4,.025,.012,.9,mats.metal);
+ }
+ // A recessed observation window gives the corridor a layered laboratory feel.
+ box('observation window frame',-4.82,1.85,-7.5,.08,1.55,3.2,mats.metal);
+ box('observation window glass',-4.765,1.85,-7.5,.025,1.28,2.9,new THREE.MeshPhysicalMaterial({color:0x28515a,transparent:true,opacity:.38,roughness:.18,metalness:.25}));
+ for(let y=1.25;y<=2.35;y+=.55)box('window reinforcement',-4.74,y,-7.5,.035,.045,2.92,mats.metal);
+ // Wall-mounted emergency direction markers.
+ for(const z of [-2,-12,-22]){box('emergency marker housing',4.72,2.55,z,.12,.34,.9,ribMat);box('emergency marker glow',4.65,2.55,z,.025,.12,.62,glowMat);}
+ 
 const warningLamp=box('warning beacon',-4.62,2.85,-15.5,.12,.22,.12,mats.red);
 const warningPoint=new THREE.PointLight(0xff493e,.75,5);warningPoint.position.set(-4.3,2.8,-15.5);scene.add(warningPoint);
 
@@ -290,10 +316,10 @@ function interact(){if(!started)return;const origin=camera.position.clone(),dir=
 }
 document.getElementById('interact').onclick=interact;
 const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
-stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),scale=Math.min(1,46/(len||1));move.x=dx/46*scale;move.y=dy/46*scale;knob.style.transform='translate('+move.x*38+'px,'+move.y*38+'px)'}function resetStick(){stickId=null;move={x:0,y:0};knob.style.transform=''}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),scale=Math.min(1,46/(len||1));let nx=dx/46*scale,ny=dy/46*scale;const mag=Math.hypot(nx,ny);if(mag<.10){nx=0;ny=0}else{const eased=(mag-.10)/.90;const factor=Math.min(1,eased)/mag;nx*=factor;ny*=factor}move.x=nx;move.y=ny;knob.style.transform='translate('+move.x*38+'px,'+move.y*38+'px)'}function resetStick(){stickId=null;move={x:0,y:0};knob.style.transform=''}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
 const lookzone=document.getElementById('lookzone');let lookId=null,lastX=0,lastY=0;lookzone.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;lookzone.setPointerCapture(lookId)});lookzone.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!started)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004*settings.sensitivity;pitch=Math.max(-1.2,Math.min(1.2,pitch+(settings.invertY?1:-1)*dy*.004*settings.sensitivity))});lookzone.addEventListener('pointerup',()=>lookId=null);lookzone.addEventListener('pointercancel',()=>lookId=null);
 document.getElementById('run').addEventListener('pointerdown',()=>running=true);['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('run').addEventListener(ev,()=>running=false));
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){camera.rotation.set(pitch,yaw,0,'YXZ');const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-move.y;const strafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+move.x;const speed=(keys.ShiftLeft||running?5.2:3.1)*dt;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;camera.position.x=THREE.MathUtils.clamp(camera.position.x+dx,-4.1,4.1);camera.position.z=THREE.MathUtils.clamp(camera.position.z+dz,-31,11.5);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){camera.rotation.set(pitch,yaw,0,'YXZ');const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+move.y;const strafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+move.x;const inputLen=Math.hypot(forward,strafe);const moveScale=inputLen>1?1/inputLen:1;const speed=(keys.ShiftLeft||running?5.2:3.1)*dt;const f=forward*moveScale,r=strafe*moveScale;const dx=(Math.sin(yaw)*f+Math.cos(yaw)*r)*speed,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*r)*speed;camera.position.x=THREE.MathUtils.clamp(camera.position.x+dx,-4.1,4.1);camera.position.z=THREE.MathUtils.clamp(camera.position.z+dz,-31,11.5);
  const ray=new THREE.Raycaster(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),0,3.2);hint.style.opacity=ray.intersectObjects(interactables,false).length?'1':'0';
  if(unlocked&&!checkpointReached&&camera.position.z< -22){checkpointReached=true;state.objective=3;updateObjective();showModal('CHECKPOINT REACHED','You reached the next secured section.\n\nThis prototype segment is complete. Your progress has been saved.');save()}
  if(performance.now()-lastSave>20000){save();lastSave=performance.now()}
