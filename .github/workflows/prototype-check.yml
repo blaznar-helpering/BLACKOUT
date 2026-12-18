@@ -1,0 +1,67 @@
+name: BLACKOUT prototype checks
+
+on:
+  push:
+    branches:
+      - prototype/web-first-playable
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate prototype HTML and required UI
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          source = Path("web/index.html").read_text(encoding="utf-8")
+
+          class Checker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id":
+                          self.ids.add(value)
+
+          parser = Checker()
+          parser.feed(source)
+          required = {
+              "game", "menu", "newGame", "continue", "settings", "credits",
+              "hud", "objective", "modal", "stick", "lookzone", "interact"
+          }
+          missing = sorted(required - parser.ids)
+          if missing:
+              raise SystemExit("Missing required UI ids: " + ", ".join(missing))
+          if "three.module.js" not in source:
+              raise SystemExit("Three.js module import is missing")
+          print("HTML parsed; required UI elements and Three.js import found.")
+          PY
+      - name: Check JavaScript module syntax
+        run: |
+          python3 - <<'PY' > /tmp/blackout-module.js
+          import re
+          from pathlib import Path
+          source = Path("web/index.html").read_text(encoding="utf-8")
+          matches = re.findall(r'<script type="module">(.*?)</script>', source, re.S)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one module script, found {len(matches)}")
+          print(matches[0])
+          PY
+          node --check --input-type=module < /tmp/blackout-module.js
+      - name: Upload browser prototype artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blackout-browser-prototype
+          path: web/
+          if-no-files-found: error
