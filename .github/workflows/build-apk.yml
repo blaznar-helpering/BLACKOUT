@@ -36,7 +36,7 @@ jobs:
           Path("/tmp/blackout-app.mjs").write_text(scripts[-1])
           print("BLACKOUT prototype feature checks passed")
           PY
-          node --check /tmp/blackout-app.js
+          node --check /tmp/blackout-app.mjs
 
       - name: Validate Android wrapper
         run: |
