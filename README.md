@@ -16,7 +16,7 @@ This repository is for the **main BLACKOUT game**. It is separate from the aband
 
 ## Campaign
 
-The main game is planned for 12 chapters. Chapter 1 is **The Incident**, set in a research facility. Its photographs and environmental clues should become more meaningful as the series progresses.
+The main game is planned for 12 chapters. Chapter 1 is **The Incident**. It opens with the scientist protagonist finishing a late-night grocery trip, driving home around midnight, being hit by a reckless drunk truck driver, and waking in a recovery bed inside their research facility. The unexplained transition is an intentional mystery. Facility photographs and environmental clues become more meaningful as the series progresses.
 
 See:
 - [Story Bible](docs/STORY_BIBLE.md)
