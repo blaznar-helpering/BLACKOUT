@@ -21,6 +21,7 @@ See:
 - [Story Bible](docs/STORY_BIBLE.md)
 - [Chapter 1: The Incident](docs/CHAPTER_01_THE_INCIDENT.md)
 - [Technical Plan](docs/TECHNICAL_PLAN.md)
+- [Main Menu, Saves, and Settings](docs/MENU_SAVE_SETTINGS.md)
 
 ## Current status
 
