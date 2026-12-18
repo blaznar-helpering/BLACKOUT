@@ -4,6 +4,12 @@ BLACKOUT is an original first-person sci-fi horror/action game planned for **PC 
 
 This repository is for the **main BLACKOUT game**. It is separate from the abandoned universal visual-script experiment.
 
+## Download for Android
+
+[![Download BLACKOUT Android test APK](https://img.shields.io/badge/Download-Android%20Test%20APK-2ea44f?style=for-the-badge&logo=android)](https://github.com/blaznar-helpering/BLACKOUT/releases/download/latest-test-apk/BLACKOUT-debug.apk)
+
+This is a **debug testing build**, not the permanently signed release. Android may show an installation warning. Reliable in-place updates require the project's permanent Android signing key to be configured.
+
 ## Development approach
 
 - Build the campaign **one chapter at a time**.
