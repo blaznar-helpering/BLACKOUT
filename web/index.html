@@ -14,7 +14,7 @@
 #crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;border:1px solid #d9faff;border-radius:50%;transform:translate(-50%,-50%);opacity:.85}
 #hint{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:8px 12px;background:#061016c9;border:1px solid #52717b;border-radius:6px;font-size:12px;letter-spacing:.08em;white-space:nowrap}
 #save{position:absolute;right:20px;top:20px;color:#b4e8ed;font-size:11px;letter-spacing:.14em;opacity:0;transition:opacity .3s}
-#menu,#modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#17252bdc,#05090df5 72%);padding:22px}
+#loading{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#14252c 0%,#070d12 58%,#030609 100%);transition:opacity .65s ease,visibility .65s ease}#loading.ready{opacity:0;visibility:hidden;pointer-events:none}.load-mark{font-size:clamp(32px,8vw,54px);font-weight:900;letter-spacing:.2em;color:#e8faff;text-shadow:0 0 28px #65d9eb55}.load-sub{font-size:10px;letter-spacing:.32em;color:#83d9e7;text-transform:uppercase}.load-track{width:min(230px,58vw);height:2px;background:#29414b;overflow:hidden}.load-track:after{content:"";display:block;width:38%;height:100%;background:#9cecff;box-shadow:0 0 12px #9cecff;animation:loadscan 1.35s ease-in-out infinite}@keyframes loadscan{from{transform:translateX(-110%)}to{transform:translateX(280%)}}#menu,#modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#17252bdc,#05090df5 72%);padding:22px}
 .panel{width:min(520px,100%);padding:clamp(22px,5vw,42px);background:var(--panel);border:1px solid #2c4852;box-shadow:0 24px 90px #000a;backdrop-filter:blur(12px)}
 .kicker{font-size:10px;letter-spacing:.32em;color:#83d9e7;text-transform:uppercase}
 h1{font-size:clamp(42px,10vw,76px);letter-spacing:.12em;line-height:1;margin:14px 0 8px;font-weight:800}
@@ -38,6 +38,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 </head>
 <body>
 <div id="game"></div>
+<div id="loading" aria-live="polite"><div class="load-mark">BLACKOUT</div><div class="load-sub">Initializing research facility</div><div class="load-track"></div><div class="foot">PLEASE WAIT · CHAPTER 01</div></div>
 <div id="menu">
  <div class="panel">
   <div class="kicker">A story-driven sci-fi horror prototype</div>
@@ -137,6 +138,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  if(performance.now()-lastSave>120000){save();lastSave=performance.now()}
  }renderer.render(scene,camera)}
 animate();
+document.getElementById('loading').classList.add('ready');
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
 </script>
 </body>
