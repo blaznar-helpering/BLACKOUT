@@ -2,12 +2,6 @@ name: BLACKOUT prototype deployment
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - prototype/web-first-playable
-    paths:
-      - "web/**"
-      - ".github/workflows/pages.yml"
 
 permissions:
   contents: read
