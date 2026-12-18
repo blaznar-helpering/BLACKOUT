@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer;color:#eafaff;background:#10232b;border:1px s
 button:active{transform:translateY(1px)}button.primary{background:#b5edf4;color:#071116;border-color:#d6fbff;font-weight:800}
 button:disabled{opacity:.35;cursor:not-allowed}
 .menu-actions{display:grid;gap:9px}.foot{margin-top:24px;color:#71858c;font-size:10px;line-height:1.6;letter-spacing:.08em}
-#modal{display:none;background:#02070bd9}.modalbox{width:min(540px,100%);padding:28px;background:#091218;border:1px solid #42616b;box-shadow:0 20px 80px #000}
+.settings-grid{display:grid;gap:16px;margin:18px 0}.setting-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.setting-row label{font-size:12px;letter-spacing:.08em;color:#c7d8dc}.setting-row output{font-size:12px;color:var(--cyan);font-variant-numeric:tabular-nums}.setting-row input[type=range],.setting-row select{grid-column:1/-1;width:100%;accent-color:#8eeeff}.setting-row select{background:#10232b;color:#eafaff;border:1px solid #41616b;padding:10px;border-radius:4px}.setting-check{display:flex;gap:10px;align-items:center;font-size:12px;color:#c7d8dc}.setting-check input{accent-color:#8eeeff;width:18px;height:18px}.modal-actions{display:flex;gap:10px;flex-wrap:wrap}.modal-actions button{flex:1;min-width:110px}\n#modal{display:none;background:#02070bd9}.modalbox{width:min(540px,100%);padding:28px;background:#091218;border:1px solid #42616b;box-shadow:0 20px 80px #000}
 .modalbox h2{font-size:20px;letter-spacing:.12em;margin:0 0 12px}.modalbox p{font-size:14px;color:#c2d1d5;line-height:1.7;white-space:pre-line}.modalbox button{margin-top:14px}
 #mobile{display:none;position:absolute;inset:0;pointer-events:none}
 #stick{position:absolute;left:22px;bottom:26px;width:118px;height:118px;border-radius:50%;background:#07131a88;border:1px solid #b5eaf044;pointer-events:auto;touch-action:none}
@@ -103,6 +103,26 @@ box('door stripe',0,1.7,-14.8,3.7,.12,.04,mats.red);
 const checkpoint=box('checkpoint beacon',-3.8,.5,-24,.35,1,.35,new THREE.MeshStandardMaterial({color:0x154d4c,emissive:0x0c7773}));
 const beaconLight=new THREE.PointLight(0x30e5ca,1.4,6);beaconLight.position.set(-3.8,1.3,-24);scene.add(beaconLight);
 for(let z=-18;z>-31;z-=4){box('far wall detail',-4.82,1.4,z,.05,1,.9,mats.metal);box('far wall detail',4.82,1.4,z,.05,1,.9,mats.metal)}
+// Environmental dressing: utility conduits, hazard markings, vents and facility signage.
+const pipeMat=new THREE.MeshStandardMaterial({color:0x34474d,metalness:.68,roughness:.5});
+const stripeMat=new THREE.MeshBasicMaterial({color:0xd6a83e});
+for(const side of [-1,1]){
+ const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,43,10),pipeMat);pipe.rotation.x=Math.PI/2;pipe.position.set(side*4.55,2.72,-9);scene.add(pipe);
+ const thinPipe=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,43,8),mats.metal);thinPipe.rotation.x=Math.PI/2;thinPipe.position.set(side*4.32,2.88,-9);scene.add(thinPipe);
+ for(let z=9;z>-30;z-=8){
+  box('ventilation unit',side*4.68,2.45,z,.12,.38,1.25,mats.dark);
+  box('vent grille',side*4.60,2.45,z,.035,.25,.88,mats.metal);
+ }
+}
+for(let z=6;z>-29;z-=6){
+ for(let i=0;i<5;i++)box('floor hazard dash',-1.8+i*.9,-.0,z, .48,.018,.11,stripeMat);
+ box('ceiling cable tray',0,3.05,z,2.6,.06,.18,pipeMat);
+}
+box('sector sign backing',0,2.55,-10.8,2.2,.42,.08,mats.dark);
+box('sector sign glow',0,2.55,-10.74,1.75,.08,.025,mats.light);
+const warningLamp=box('warning beacon',-4.62,2.85,-15.5,.12,.22,.12,mats.red);
+const warningPoint=new THREE.PointLight(0xff493e,.75,5);warningPoint.position.set(-4.3,2.8,-15.5);scene.add(warningPoint);
+
 const clock=new THREE.Clock();let started=false,unlocked=false,checkpointReached=false,photoRead=false,move={x:0,y:0},running=false,lookPointer=null,lastSave=0;
 const state={x:0,z:8,yaw:0,pitch:0,objective:0,photoRead:false,unlocked:false,checkpoint:false};
 const menu=document.getElementById('menu'),hud=document.getElementById('hud'),modal=document.getElementById('modal'),hint=document.getElementById('hint'),objective=document.getElementById('objective'),continueBtn=document.getElementById('continue');
@@ -119,11 +139,42 @@ function updateObjective(){objective.textContent=state.objective===0?'OBJECTIVE 
 function begin(load){if(load&&!restore()){refreshContinue();showModal('SAVE NOT FOUND','No valid local save was found. Start a new game instead.');return}if(!load){camera.position.set(0,1.65,8);yaw=0;pitch=0;state.objective=0;photoRead=false;unlocked=false;checkpointReached=false;door.visible=true;terminalScreen.material.color.set(0x0a555d);mats.red.color.set(0xff4b3e);try{localStorage.removeItem(saveKey)}catch{}}
  camera.rotation.order='YXZ';menu.style.display='none';modal.style.display='none';hud.style.display='block';started=true;updateObjective();save();lastSave=performance.now();renderer.domElement.requestPointerLock?.();if(matchMedia('(pointer:coarse)').matches)document.getElementById('mobile').style.display='block';}
 document.getElementById('newGame').onclick=()=>begin(false);continueBtn.onclick=()=>begin(true);
-document.getElementById('settings').onclick=()=>showModal('SETTINGS','Prototype settings\n• Graphics: Balanced (adaptive pixel ratio)\n• Look sensitivity: default\n• Audio: ambient sound is not yet implemented\n\nFull graphics, audio and accessibility settings will be added as the playable slice grows.');
+const settingsKey='blackout-settings-v1';
+const defaults={quality:'balanced',sensitivity:1,fov:74,brightness:1.05,invertY:false};
+function readSettings(){try{return {...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{return {...defaults}}}
+let settings=readSettings();
+function applySettings(){const ratios={low:.8,balanced:1.2,high:1.6};renderer.setPixelRatio(Math.min(devicePixelRatio*ratios[settings.quality],2));camera.fov=THREE.MathUtils.clamp(Number(settings.fov)||74,60,95);camera.updateProjectionMatrix();renderer.toneMappingExposure=THREE.MathUtils.clamp(Number(settings.brightness)||1.05,.65,1.5)}
+applySettings();
+function openSettings(){
+ const s=settings;
+ document.getElementById('modalTitle').textContent='SETTINGS';
+ document.getElementById('modalText').innerHTML='';
+ const area=document.createElement('div');area.className='settings-grid';
+ area.innerHTML=`<div class="setting-row"><label for="qualitySetting">GRAPHICS QUALITY</label><select id="qualitySetting"><option value="low">Low · Best performance</option><option value="balanced">Balanced · Recommended</option><option value="high">High · Best visuals</option></select></div>
+ <div class="setting-row"><label for="sensitivitySetting">LOOK SENSITIVITY</label><output id="sensitivityValue"></output><input id="sensitivitySetting" type="range" min=".4" max="2" step=".1" value="${s.sensitivity}"></div>
+ <div class="setting-row"><label for="fovSetting">FIELD OF VIEW</label><output id="fovValue"></output><input id="fovSetting" type="range" min="60" max="95" step="1" value="${s.fov}"></div>
+ <div class="setting-row"><label for="brightnessSetting">BRIGHTNESS</label><output id="brightnessValue"></output><input id="brightnessSetting" type="range" min=".65" max="1.5" step=".05" value="${s.brightness}"></div>
+ <label class="setting-check"><input id="invertSetting" type="checkbox" ${s.invertY?'checked':''}> INVERT LOOK VERTICAL AXIS</label>
+ <p style="font-size:11px;color:#82969d;margin:0">Settings save on this device. Audio controls will appear when game audio is added.</p>`;
+ document.querySelector('.modalbox').insertBefore(area,document.getElementById('modalClose'));
+ const q=area.querySelector('#qualitySetting');q.value=s.quality;
+ const sens=area.querySelector('#sensitivitySetting'),fov=area.querySelector('#fovSetting'),bright=area.querySelector('#brightnessSetting');
+ const sv=area.querySelector('#sensitivityValue'),fv=area.querySelector('#fovValue'),bv=area.querySelector('#brightnessValue');
+ const update=()=>{sv.textContent=Number(sens.value).toFixed(1)+'×';fv.textContent=fov.value+'°';bv.textContent=Math.round(Number(bright.value)*100)+'%'};
+ [sens,fov,bright].forEach(el=>el.addEventListener('input',update));update();
+ q.onchange=()=>{settings.quality=q.value;applySettings()};
+ sens.oninput=()=>{settings.sensitivity=Number(sens.value);update()};
+ fov.oninput=()=>{settings.fov=Number(fov.value);applySettings();update()};
+ bright.oninput=()=>{settings.brightness=Number(bright.value);applySettings();update()};
+ area.querySelector('#invertSetting').onchange=e=>settings.invertY=e.target.checked;
+ document.getElementById('modalClose').textContent='Save & Close';
+ document.getElementById('modalClose').onclick=()=>{try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{};document.querySelector('.modalbox').removeChild(area);document.getElementById('modalClose').textContent='Close';document.getElementById('modalClose').onclick=()=>modal.style.display='none';modal.style.display='none'};
+ modal.style.display='flex';
+}\ndocument.getElementById('settings').onclick=openSettings;
 document.getElementById('credits').onclick=()=>showModal('CREDITS','BLACKOUT\nAn original game concept.\nPrototype implementation: BLACKOUT development team.\n\nContributor credits will be added when confirmed.');
 document.getElementById('pause').onclick=()=>{document.exitPointerLock?.();started=false;menu.style.display='flex';hud.style.display='none';save()};
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started&&!matchMedia('(pointer:coarse)').matches){started=false;menu.style.display='flex';hud.style.display='none';save()}});
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.25,Math.min(1.25,pitch))}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0022*settings.sensitivity;pitch+=(settings.invertY?1:-1)*e.movementY*.0022*settings.sensitivity;pitch=Math.max(-1.25,Math.min(1.25,pitch))}});
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'||e.code==='Enter')interact();if(e.code==='Escape'&&started){started=false;menu.style.display='flex';hud.style.display='none';save()}});
 addEventListener('keyup',e=>keys[e.code]=false);
 function interact(){if(!started)return;const origin=camera.position.clone(),dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),ray=new THREE.Raycaster(origin,dir,0,3.2);const hits=ray.intersectObjects(interactables,false);if(!hits.length)return;const obj=hits[0].object;
@@ -133,7 +184,7 @@ function interact(){if(!started)return;const origin=camera.position.clone(),dir=
 document.getElementById('interact').onclick=interact;
 const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),scale=Math.min(1,46/(len||1));move.x=dx/46*scale;move.y=dy/46*scale;knob.style.transform='translate('+move.x*38+'px,'+move.y*38+'px)'}function resetStick(){stickId=null;move={x:0,y:0};knob.style.transform=''}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
-const lookzone=document.getElementById('lookzone');let lookId=null,lastX=0,lastY=0;lookzone.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;lookzone.setPointerCapture(lookId)});lookzone.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!started)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.004))});lookzone.addEventListener('pointerup',()=>lookId=null);lookzone.addEventListener('pointercancel',()=>lookId=null);
+const lookzone=document.getElementById('lookzone');let lookId=null,lastX=0,lastY=0;lookzone.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;lookzone.setPointerCapture(lookId)});lookzone.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!started)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004*settings.sensitivity;pitch=Math.max(-1.2,Math.min(1.2,pitch+(settings.invertY?1:-1)*dy*.004*settings.sensitivity))});lookzone.addEventListener('pointerup',()=>lookId=null);lookzone.addEventListener('pointercancel',()=>lookId=null);
 document.getElementById('run').addEventListener('pointerdown',()=>running=true);['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('run').addEventListener(ev,()=>running=false));
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){camera.rotation.set(pitch,yaw,0,'YXZ');const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-move.y;const strafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+move.x;const speed=(keys.ShiftLeft||running?5.2:3.1)*dt;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;camera.position.x=THREE.MathUtils.clamp(camera.position.x+dx,-4.1,4.1);camera.position.z=THREE.MathUtils.clamp(camera.position.z+dz,-31,11.5);
  const ray=new THREE.Raycaster(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),0,3.2);hint.style.opacity=ray.intersectObjects(interactables,false).length?'1':'0';
