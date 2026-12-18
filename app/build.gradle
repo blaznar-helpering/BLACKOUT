@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+def releaseStoreFile = file("$rootDir/release-key.jks")
+def releaseAlias = System.getenv("ANDROID_KEY_ALIAS")
+def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+def hasReleaseSigning = releaseStoreFile.exists() && releaseAlias && releaseStorePassword && releaseKeyPassword
+
+android {
+    namespace 'com.blackout.game'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.blackout.game'
+        minSdk 23
+        targetSdk 35
+        versionCode providers.gradleProperty("buildVersionCode").getOrElse("1").toInteger()
+        versionName providers.gradleProperty("buildVersionName").getOrElse("0.1.0")
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug { }
+        release {
+            minifyEnabled false
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+        }
+    }
+}
