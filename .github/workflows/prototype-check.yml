@@ -38,7 +38,8 @@ jobs:
           parser.feed(source)
           required = {
               "game", "menu", "newGame", "continue", "settings", "credits",
-              "hud", "objective", "modal", "stick", "lookzone", "interact"
+              "hud", "objective", "modal", "stick", "lookzone", "interact",
+              "intro", "introStep", "introTitle", "introText", "introNext", "introSkip"
           }
           missing = sorted(required - parser.ids)
           if missing:
