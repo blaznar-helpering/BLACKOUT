@@ -2,11 +2,11 @@
 
 **Prototype branch:** `prototype/web-first-playable`  
 **Runtime:** Browser-based 3D using Three.js (ES modules from jsDelivr CDN).  
-**Status:** Initial playable-slice implementation committed; not yet runtime-tested on target devices.
+**Status:** Initial playable-slice implementation committed; JavaScript/HTML validation runs in GitHub Actions. Not yet runtime-tested on target devices.
 
 ## Why this route
 
-The project owner currently has Android only and cannot access a desktop editor. This prototype avoids requiring Unity or Unreal Editor on the owner's device. The browser renders the 3D scene, while source files are maintained in GitHub. GitHub Pages can host the prototype when Pages is enabled for the repository and the deployment workflow succeeds.
+The project owner currently has Android only and cannot access a desktop editor. This prototype avoids requiring Unity or Unreal Editor on the owner's device. The browser renders the 3D scene, while source files are maintained in GitHub. GitHub Actions can validate the source and package the static site as an artifact. GitHub Pages can host the prototype after Pages is enabled for the repository and the deployment workflow succeeds.
 
 This is a practical prototype route, not a claim that a browser build already matches the final visual target or replaces a future native PC/Android production pipeline.
 
@@ -52,7 +52,9 @@ Then open `http://localhost:8000`. The page imports Three.js from jsDelivr, so a
 
 ## Deployment
 
-The workflow at `.github/workflows/pages.yml` deploys the `web` folder to GitHub Pages when this prototype branch changes or when manually dispatched. The repository's Pages setting must allow GitHub Actions deployment. The workflow result—not the existence of the workflow file—is the evidence of a successful deployment.
+- `.github/workflows/prototype-check.yml` checks HTML structure and JavaScript module syntax, then uploads the static site as a downloadable workflow artifact.
+- `.github/workflows/pages.yml` can deploy the `web` folder to GitHub Pages when manually dispatched.
+- Before using Pages, open repository **Settings → Pages** and set the build/deployment source to **GitHub Actions**. Then run the deployment workflow. A successful workflow and a working Pages URL are required before calling it deployed.
 
 ## Known limitations
 
