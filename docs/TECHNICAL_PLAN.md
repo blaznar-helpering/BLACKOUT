@@ -7,6 +7,10 @@
 
 This plan records requirements without locking the project to an engine prematurely.
 
+## Main menu, saves, and settings
+
+See [Main Menu, Saves, and Settings](MENU_SAVE_SETTINGS.md) for the full specification covering Continue, New Game, credits, save import, checkpoint autosaves, mobile-recommended graphics, controls, audio, and accessibility.
+
 ## Core systems
 
 ### Player
