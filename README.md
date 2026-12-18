@@ -22,6 +22,8 @@ See:
 - [Chapter 1: The Incident](docs/CHAPTER_01_THE_INCIDENT.md)
 - [Technical Plan](docs/TECHNICAL_PLAN.md)
 - [Main Menu, Saves, and Settings](docs/MENU_SAVE_SETTINGS.md)
+- [Core Gameplay Systems](docs/CORE_GAMEPLAY_SYSTEMS.md)
+- [Campaign Roadmap](docs/CAMPAIGN_ROADMAP.md)
 
 ## Current status
 
