@@ -23,7 +23,8 @@ button{font:inherit;cursor:pointer;color:#eafaff;background:#10232b;border:1px s
 button:active{transform:translateY(1px)}button.primary{background:#b5edf4;color:#071116;border-color:#d6fbff;font-weight:800}
 button:disabled{opacity:.35;cursor:not-allowed}
 .menu-actions{display:grid;gap:9px}.foot{margin-top:24px;color:#71858c;font-size:10px;line-height:1.6;letter-spacing:.08em}
-.settings-grid{display:grid;gap:16px;margin:18px 0}.setting-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.setting-row label{font-size:12px;letter-spacing:.08em;color:#c7d8dc}.setting-row output{font-size:12px;color:var(--cyan);font-variant-numeric:tabular-nums}.setting-row input[type=range],.setting-row select{grid-column:1/-1;width:100%;accent-color:#8eeeff}.setting-row select{background:#10232b;color:#eafaff;border:1px solid #41616b;padding:10px;border-radius:4px}.setting-check{display:flex;gap:10px;align-items:center;font-size:12px;color:#c7d8dc}.setting-check input{accent-color:#8eeeff;width:18px;height:18px}.modal-actions{display:flex;gap:10px;flex-wrap:wrap}.modal-actions button{flex:1;min-width:110px}\n#modal{display:none;background:#02070bd9;overflow-y:auto}.modalbox{width:min(540px,100%);max-height:calc(100dvh - 44px);overflow-y:auto;padding:28px;background:#091218;border:1px solid #42616b;box-shadow:0 20px 80px #000}
+.settings-grid{display:grid;gap:16px;margin:18px 0}.setting-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.setting-row label{font-size:12px;letter-spacing:.08em;color:#c7d8dc}.setting-row output{font-size:12px;color:var(--cyan);font-variant-numeric:tabular-nums}.setting-row input[type=range],.setting-row select{grid-column:1/-1;width:100%;accent-color:#8eeeff}.setting-row select{background:#10232b;color:#eafaff;border:1px solid #41616b;padding:10px;border-radius:4px}.setting-check{display:flex;gap:10px;align-items:center;font-size:12px;color:#c7d8dc}.setting-check input{accent-color:#8eeeff;width:18px;height:18px}.modal-actions{display:flex;gap:10px;flex-wrap:wrap}.modal-actions button{flex:1;min-width:110px}
+#modal{display:none;background:#02070bd9;overflow-y:auto}.modalbox{width:min(540px,100%);max-height:calc(100dvh - 44px);overflow-y:auto;padding:28px;background:#091218;border:1px solid #42616b;box-shadow:0 20px 80px #000}
 .modalbox h2{font-size:20px;letter-spacing:.12em;margin:0 0 12px}.modalbox p{font-size:14px;color:#c2d1d5;line-height:1.7;white-space:pre-line}.modalbox button{margin-top:14px}
 #mobile{display:none;position:absolute;inset:0;pointer-events:none}
 #stick{position:absolute;left:22px;bottom:26px;width:118px;height:118px;border-radius:50%;background:#07131a88;border:1px solid #b5eaf044;pointer-events:auto;touch-action:none}
@@ -198,7 +199,8 @@ function openSettings(){
  document.getElementById('modalClose').textContent='Save & Close';
  document.getElementById('modalClose').onclick=()=>{try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{};document.querySelector('.modalbox').removeChild(area);document.getElementById('modalClose').textContent='Close';document.getElementById('modalClose').onclick=()=>modal.style.display='none';modal.style.display='none'};
  modal.style.display='flex';
-}\ndocument.getElementById('settings').onclick=openSettings;
+}
+document.getElementById('settings').onclick=openSettings;
 document.getElementById('credits').onclick=()=>showModal('CREDITS','BLACKOUT\nAn original game concept.\nPrototype implementation: BLACKOUT development team.\n\nContributor credits will be added when confirmed.');
 document.getElementById('pause').onclick=()=>{document.exitPointerLock?.();started=false;menu.style.display='flex';hud.style.display='none';save()};
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started&&!matchMedia('(pointer:coarse)').matches){started=false;menu.style.display='flex';hud.style.display='none';save()}});
