@@ -114,10 +114,10 @@ jobs:
           test -s "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
           file "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
 
-      - name: Upload private tester build artifact
+      - name: Upload tester build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BLACKOUT-Tester-Godot-Updateable
+          name: BLACKOUT-Tester-Godot
           path: ${{ runner.temp }}/BLACKOUT-Tester-Godot.apk
           if-no-files-found: error
           retention-days: 30
