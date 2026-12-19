@@ -10,10 +10,17 @@ var pitch := 0.0
 var jump_requested := false
 var look_touch_id := -1
 var is_mobile := false
+var sprint_requested := false
+var stamina := 100.0
+var max_stamina := 100.0
+var sprint_speed := 7.2
+var stamina_drain := 28.0
+var stamina_regen := 19.0
 
 func _ready() -> void:
 	_ensure_input_actions()
 	_add_key_action("jump", KEY_SPACE)
+	_add_key_action("sprint", KEY_SHIFT)
 	_ensure_camera()
 
 	var sm := get_node_or_null("/root/SaveManager")
@@ -133,9 +140,15 @@ func _physics_process(delta: float) -> void:
 		if touch_vector.length() > input_vector.length():
 			input_vector = touch_vector
 	var direction := global_transform.basis * Vector3(input_vector.x, 0, input_vector.y)
+	var wants_sprint := (Input.is_action_pressed("sprint") or sprint_requested) and input_vector.length() > 0.1 and stamina > 0.0
+	var current_speed := sprint_speed if wants_sprint else walk_speed
+	if wants_sprint:
+		stamina = maxf(0.0, stamina - stamina_drain * delta)
+	else:
+		stamina = minf(max_stamina, stamina + stamina_regen * delta)
 	if direction.length() > 0.01:
-		velocity.x = direction.x * walk_speed
-		velocity.z = direction.z * walk_speed
+		velocity.x = direction.x * current_speed
+		velocity.z = direction.z * current_speed
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, walk_speed * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, walk_speed * 5.0 * delta)
