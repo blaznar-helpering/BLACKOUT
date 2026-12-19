@@ -214,6 +214,7 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	joystick.custom_minimum_size = Vector2(164, 164)
 	joystick.z_index = 100
 	joystick.mouse_filter = Control.MOUSE_FILTER_STOP
+	joystick.add_to_group("touch_ui")
 	layer.add_child(joystick)
 
 	var jump_button := Button.new()
@@ -224,6 +225,7 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	jump_button.position = Vector2(-132, -112)
 	jump_button.size = Vector2(104, 76)
 	jump_button.z_index = 100
+	jump_button.add_to_group("touch_ui")
 	layer.add_child(jump_button)
 	jump_button.pressed.connect(func() -> void:
 		if is_instance_valid(player) and not paused and (not is_instance_valid(inventory_panel) or not inventory_panel.visible):
@@ -238,6 +240,7 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	use_button.position = Vector2(-132, -198)
 	use_button.size = Vector2(104, 64)
 	use_button.z_index = 100
+	use_button.add_to_group("touch_ui")
 	layer.add_child(use_button)
 	use_button.pressed.connect(_use_focused_object)
 
@@ -249,6 +252,7 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	pause_button.position = Vector2(-76, 18)
 	pause_button.size = Vector2(58, 52)
 	pause_button.z_index = 100
+	pause_button.add_to_group("touch_ui")
 	layer.add_child(pause_button)
 	pause_button.pressed.connect(_open_pause_menu)
 
@@ -554,11 +558,15 @@ func _build_inventory_hud(layer: CanvasLayer) -> void:
 	for i in range(5):
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(54, 44)
+		if mobile_controls:
+			button.add_to_group("touch_ui")
 		button.pressed.connect(_select_slot.bind(i))
 		hotbar.add_child(button)
 	_select_slot(0)
 	var open_button := Button.new()
 	open_button.text = "INVENTORY" if mobile_controls else "INVENTORY [I]"
+	if mobile_controls:
+		open_button.add_to_group("touch_ui")
 	layer.add_child(open_button)
 	open_button.anchor_left = 1.0
 	open_button.anchor_right = 1.0
