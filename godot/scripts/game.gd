@@ -1,5 +1,6 @@
 extends Node3D
 
+const SURFACE_SHADER := preload("res://shaders/facility_surface.gdshader")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 var player: CharacterBody3D
 var hud_label: Label
@@ -43,15 +44,13 @@ func _build_environment() -> void:
 	sun.shadow_enabled = SaveManager.get_graphics_preset() == "Ultra"
 	add_child(sun)
 
-func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.metallic = metallic
-	material.roughness = roughness
-	if emission != Color.BLACK:
-		material.emission_enabled = true
-		material.emission = emission
-		material.emission_energy_multiplier = 1.5
+func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK) -> Material:
+	var material := ShaderMaterial.new()
+	material.shader = SURFACE_SHADER
+	material.set_shader_parameter("base_color", color)
+	material.set_shader_parameter("metalness", metallic)
+	material.set_shader_parameter("surface_roughness", roughness)
+	material.set_shader_parameter("glow_color", emission)
 	return material
 
 func _add_box(parent: Node3D, label: String, size: Vector3, position: Vector3, material: Material, collision := false) -> void:
