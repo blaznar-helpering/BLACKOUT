@@ -17,7 +17,7 @@ func build(shader: Shader, graphics_preset: String, light_brightness: float) -> 
 var concrete: Material
 var dark_metal: Material
 var trim: Material
-var cyan: Material
+var indicator: Material
 var glass: Material
 var floor_mat: Material
 const KING_MONSTER_SCRIPT := preload("res://scripts/king_monster.gd")
@@ -35,9 +35,9 @@ func _build_materials() -> void:
 	concrete = _mat(Color(0.105, 0.145, 0.16), 0.22, 0.78)
 	floor_mat = _mat(Color(0.065, 0.09, 0.105), 0.35, 0.48)
 	dark_metal = _mat(Color(0.022, 0.035, 0.045), 0.72, 0.34)
-	trim = _mat(Color(0.09, 0.19, 0.21), 0.62, 0.32)
-	cyan = _mat(Color(0.035, 0.34, 0.39), 0.3, 0.26, Color(0.015, 0.52, 0.62))
-	glass = _mat(Color(0.025, 0.18, 0.22), 0.48, 0.18, Color(0.005, 0.12, 0.16))
+	trim = _mat(Color(0.16, 0.12, 0.085), 0.62, 0.38)
+	indicator = _mat(Color(0.32, 0.19, 0.075), 0.25, 0.42, Color(0.48, 0.16, 0.025))
+	glass = _mat(Color(0.10, 0.095, 0.075), 0.48, 0.24, Color(0.08, 0.045, 0.012))
 
 func _box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid := false) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -75,7 +75,7 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete)
 	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete)
 	_box(self, room_name + "_Sign", Vector3(0.08, 0.42, 2.8), Vector3(inward_x + (0.18 if center_x < 0.0 else -0.18), 3.45, center_z), dark_metal)
-	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), cyan)
+	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), indicator)
 
 func _build_central_spine() -> void:
 	_box(self, "SpineFloor", Vector3(8.0, 0.3, 112.0), Vector3(0, -0.2, -11), floor_mat, true)
@@ -183,7 +183,7 @@ func _build_lighting() -> void:
 	for i in range(count):
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0, 3.9, light_positions[i])
-		lamp.light_color = Color(0.12, 0.68, 0.75)
+		lamp.light_color = Color(0.78, 0.62, 0.40)
 		lamp.light_energy = 0.58 * brightness
 		lamp.omni_range = 9.0
 		lamp.shadow_enabled = false
@@ -191,7 +191,7 @@ func _build_lighting() -> void:
 	# A warmer light in the medical wing makes rooms visually distinct.
 	var medical_light := OmniLight3D.new()
 	medical_light.position = Vector3(-9.5, 3.8, -27.0)
-	medical_light.light_color = Color(0.48, 0.72, 0.78)
+	medical_light.light_color = Color(0.78, 0.66, 0.48)
 	medical_light.light_energy = 0.42 * brightness
 	medical_light.omni_range = 8.0
 	add_child(medical_light)
