@@ -22,6 +22,7 @@ func _ready() -> void:
 		SaveManager.load_game()
 	_build_environment()
 	_build_facility_map()
+	_build_spawn_console()
 	_spawn_player()
 	_build_chapter_objectives()
 	mobile_controls = _is_mobile_device()
@@ -47,7 +48,7 @@ func _process(delta: float) -> void:
 func _is_mobile_device() -> bool:
 	var platform := OS.get_name().to_lower()
 	var display := DisplayServer.get_name().to_lower()
-	return platform == "android" or platform == "ios" or display == "android" or display == "ios" or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
+	return platform == "android" or platform == "ios" or display == "android" or display == "ios" or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -180,6 +181,51 @@ func _build_hud() -> void:
 	_build_inventory_hud(layer)
 
 
+func _build_spawn_console() -> void:
+	var console := StaticBody3D.new()
+	console.name = "SpawnWelcomeConsole"
+	console.position = Vector3(0.0, 1.25, 6.1)
+	console.add_to_group("interactable")
+	console.set_meta("interaction_text", "INTAKE TERMINAL — FACILITY ORIENTATION")
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.8, 2.2, 0.55)
+	shape_node.shape = shape
+	console.add_child(shape_node)
+	add_child(console)
+	var screen := MeshInstance3D.new()
+	var screen_mesh := BoxMesh.new()
+	screen_mesh.size = Vector3(1.65, 1.55, 0.08)
+	screen.mesh = screen_mesh
+	screen.position = Vector3(0.0, 1.35, 5.78)
+	screen.material_override = _material(Color(0.02, 0.18, 0.21), 0.35, 0.25, Color(0.02, 0.42, 0.5))
+	add_child(screen)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0.0, 2.0, 5.3)
+	lamp.light_color = Color(0.08, 0.72, 0.8)
+	lamp.light_energy = 0.55
+	lamp.omni_range = 4.0
+	add_child(lamp)
+
+func _use_focused_object() -> void:
+	if paused or not is_instance_valid(player):
+		return
+	var camera := player.get_node_or_null("Camera3D") as Camera3D
+	if camera == null:
+		return
+	var origin := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * 6.0)
+	query.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_set_status_message("NOTHING IN REACH")
+		return
+	var target := hit.get("collider") as Node
+	if target != null and target.is_in_group("interactable"):
+		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
+	else:
+		_set_status_message("THIS OBJECT CANNOT BE USED")
+
 func _build_chapter_objectives() -> void:
 	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
 	if int(inventory.get("security_keycard", 0)) <= 0:
@@ -288,9 +334,13 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	joystick.offset_right = 180
 	joystick.offset_top = -180
 	joystick.offset_bottom = -24
+	joystick.custom_minimum_size = Vector2(156, 156)
+	joystick.z_index = 20
 
 	var jump_button := Button.new()
 	jump_button.text = "JUMP"
+	jump_button.custom_minimum_size = Vector2(92, 76)
+	jump_button.z_index = 20
 	layer.add_child(jump_button)
 	jump_button.anchor_left = 1.0
 	jump_button.anchor_right = 1.0
@@ -301,9 +351,25 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	jump_button.offset_top = -110
 	jump_button.offset_bottom = -24
 	jump_button.pressed.connect(func() -> void:
-		if is_instance_valid(player) and not paused and not inventory_panel.visible:
+		if is_instance_valid(player) and not paused and (not is_instance_valid(inventory_panel) or not inventory_panel.visible):
 			player.set("jump_requested", true)
 	)
+
+	var use_button := Button.new()
+	use_button.text = "USE"
+	use_button.custom_minimum_size = Vector2(92, 64)
+	use_button.z_index = 20
+	layer.add_child(use_button)
+	use_button.anchor_left = 1.0
+	use_button.anchor_right = 1.0
+	use_button.anchor_top = 1.0
+	use_button.anchor_bottom = 1.0
+	use_button.offset_left = -116
+	use_button.offset_right = -24
+	use_button.offset_top = -190
+	use_button.offset_bottom = -122
+	use_button.pressed.connect(_use_focused_object)
+
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.custom_minimum_size = Vector2(58, 52)
