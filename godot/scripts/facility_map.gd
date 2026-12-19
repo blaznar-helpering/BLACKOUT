@@ -3,6 +3,7 @@ extends Node3D
 var surface_shader: Shader
 var preset := "Balanced"
 var brightness := 1.0
+var pending_boxes: Array = []
 
 func build(shader: Shader, graphics_preset: String, light_brightness: float) -> void:
 	surface_shader = shader
@@ -13,6 +14,13 @@ func build(shader: Shader, graphics_preset: String, light_brightness: float) -> 
 	_build_side_wings()
 	_build_room_furnishings()
 	_build_lighting()
+	# Yield between batches so Android can render and process input.
+	for i in range(pending_boxes.size()):
+		var item: Array = pending_boxes[i]
+		_create_box(item[0], item[1], item[2], item[3], item[4], item[5])
+		if i % 32 == 31:
+			await get_tree().process_frame
+	pending_boxes.clear()
 
 var concrete: Material
 var dark_metal: Material
@@ -40,6 +48,9 @@ func _build_materials() -> void:
 	glass = _mat(Color(0.10, 0.095, 0.075), 0.48, 0.24, Color(0.08, 0.045, 0.012))
 
 func _box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid := false) -> void:
+	pending_boxes.append([parent, label, size, pos, material, solid])
+
+func _create_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid: bool) -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = label
 	var mesh := BoxMesh.new()
