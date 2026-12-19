@@ -24,7 +24,7 @@ func _make_screen(title_text: String) -> VBoxContainer:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(440, 0)
+	panel.custom_minimum_size = Vector2(minf(440.0, get_viewport_rect().size.x - 32.0), 0)
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.025, 0.038, 0.052, 0.96)
 	panel_style.border_color = Color(0.08, 0.72, 0.78, 0.55)
@@ -122,13 +122,16 @@ func _build_settings() -> void:
 	for option in ["Battery Saver", "Balanced", "High"]:
 		preset.add_item(option)
 	var current_preset := SaveManager.get_graphics_preset()
-	var selected := preset.get_item_index(preset.get_item_index(0))
+	var selected := 0
 	for index in range(preset.item_count):
 		if preset.get_item_text(index) == current_preset:
 			selected = index
 	preset.select(selected)
 	preset.item_selected.connect(func(index: int) -> void:
-		SaveManager.set_setting("graphics_preset", preset.get_item_text(index))
+		var chosen := preset.get_item_text(index)
+		SaveManager.set_setting("graphics_preset", chosen)
+		var distance := 35.0 if chosen == "Battery Saver" else (90.0 if chosen == "High" else 55.0)
+		SaveManager.set_setting("render_distance", distance)
 		SaveManager.apply_frame_limit()
 	)
 	content.add_child(preset)
@@ -159,6 +162,19 @@ func _build_settings() -> void:
 	)
 	content.add_child(brightness)
 
+	var fov_label := Label.new()
+	fov_label.text = "FIELD OF VIEW"
+	content.add_child(fov_label)
+	var fov := HSlider.new()
+	fov.min_value = 65.0
+	fov.max_value = 100.0
+	fov.step = 1.0
+	fov.value = float(SaveManager.get_setting("fov", 78.0))
+	fov.value_changed.connect(func(value: float) -> void:
+		SaveManager.set_setting("fov", value)
+	)
+	content.add_child(fov)
+
 	var invert := CheckButton.new()
 	invert.text = "INVERT VERTICAL LOOK"
 	invert.button_pressed = bool(SaveManager.get_setting("invert_look", false))
@@ -171,6 +187,8 @@ func _build_settings() -> void:
 		SaveManager.set_setting("graphics_preset", "Balanced")
 		SaveManager.set_setting("look_sensitivity", 1.0)
 		SaveManager.set_setting("brightness", 1.0)
+		SaveManager.set_setting("fov", 78.0)
+		SaveManager.set_setting("render_distance", 55.0)
 		SaveManager.set_setting("invert_look", false)
 		_build_settings()
 	)
