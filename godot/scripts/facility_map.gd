@@ -13,7 +13,6 @@ func build(shader: Shader, graphics_preset: String, light_brightness: float) -> 
 	_build_side_wings()
 	_build_room_furnishings()
 	_build_lighting()
-	_build_king_monster()
 
 var concrete: Material
 var dark_metal: Material
@@ -197,18 +196,3 @@ func _build_lighting() -> void:
 	medical_light.omni_range = 8.0
 	add_child(medical_light)
 
-func _build_king_monster() -> void:
-	var king := Node3D.new()
-	king.name = "TheKingMonster"
-	king.set_script(KING_MONSTER_SCRIPT)
-	king.position = Vector3(0.0, 0.0, -59.0)
-	king.rotation.y = PI
-	add_child(king)
-	# A narrow red backlight reveals only the outline at the far end of the hall.
-	var backlight := OmniLight3D.new()
-	backlight.position = Vector3(0.0, 3.5, -62.0)
-	backlight.light_color = Color(0.42, 0.018, 0.012)
-	backlight.light_energy = 0.55 * brightness
-	backlight.omni_range = 7.0
-	backlight.shadow_enabled = false
-	add_child(backlight)
