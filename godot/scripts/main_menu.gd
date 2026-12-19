@@ -280,6 +280,28 @@ func _menu_box(world: Node3D, label: String, size: Vector3, pos: Vector3, mat: M
 	world.add_child(instance)
 
 func _enter_game_with_loading() -> void:
-	var err := get_tree().change_scene_to_file(GAME_SCENE)
+	var tree := get_tree()
+	var overlay := CanvasLayer.new()
+	overlay.layer = 100
+	tree.root.add_child(overlay)
+	var background := ColorRect.new()
+	background.color = Color(0.025, 0.035, 0.045)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(background)
+	var message := Label.new()
+	message.text = "BLACKOUT\nLoading world..."
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	message.add_theme_font_size_override("font_size", 30)
+	background.add_child(message)
+	await tree.process_frame
+	await tree.process_frame
+	var err := tree.change_scene_to_file(GAME_SCENE)
 	if err != OK:
-		status_label.text = "Could not start world. Please try again."
+		message.text = "Could not start world. Error: %d" % err
+		await tree.create_timer(4.0).timeout
+		overlay.queue_free()
+		return
+	await tree.scene_changed
+	overlay.queue_free()
