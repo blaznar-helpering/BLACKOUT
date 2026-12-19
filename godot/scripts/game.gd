@@ -23,6 +23,8 @@ var hydration := 100.0
 var survival_elapsed := 0.0
 var exhaustion_seconds := 0.0
 var survival_dead := false
+var health := 100.0
+var health_label: Label
 var survival_label: Label
 var building_panel: PanelContainer
 var placed_structures: Array = []
@@ -286,6 +288,7 @@ func _on_chapter_two_door_entered(body: Node3D) -> void:
 func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate()
 	add_child(player)
+	player.connect("fall_damaged", _on_fall_damage)
 	var data := SaveManager.load_game()
 	var spawn := Vector3(0, 0, 0)
 	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
@@ -328,6 +331,9 @@ func _build_hud() -> void:
 	status_message_label = Label.new()
 	status_message_label.add_theme_color_override("font_color", Color(0.84, 0.80, 0.70))
 	hud_stack.add_child(status_message_label)
+	health_label = Label.new()
+	health_label.text = "HEALTH 100%"
+	hud_stack.add_child(health_label)
 	stamina_bar = ProgressBar.new()
 	stamina_bar.custom_minimum_size = Vector2(190, 12)
 	stamina_bar.max_value = 100.0
@@ -1124,12 +1130,12 @@ func _survival_death() -> void:
 	var stack := VBoxContainer.new()
 	center.add_child(stack)
 	var title := Label.new()
-	title.text = "YOU DIED"
+	title.text = "GAME OVER"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 38)
 	stack.add_child(title)
 	var reason := Label.new()
-	reason.text = "Dehydration" if hydration <= 0.0 else "Starvation"
+	reason.text = "Fall damage" if health <= 0.0 else ("Dehydration" if hydration <= 0.0 else "Starvation")
 	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(reason)
 	var retry := Button.new()
@@ -1142,3 +1148,12 @@ func _retry_survival() -> void:
 	SaveManager.set_world_flag("hydration", 100.0)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+func _on_fall_damage(amount: float) -> void:
+	if survival_dead: return
+	health = maxf(0.0, health - amount)
+	if is_instance_valid(health_label):
+		health_label.text = "HEALTH %d%%" % int(health)
+	_set_status_message("FALL DAMAGE  -%d HP" % int(amount))
+	if health <= 0.0:
+		_survival_death()
