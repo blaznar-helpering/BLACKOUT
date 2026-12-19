@@ -6,6 +6,7 @@ extends CharacterBody3D
 var look_sensitivity := 1.0
 var pitch := 0.0
 var jump_requested := false
+var look_touch_id := -1
 @export var jump_speed := 5.5
 
 func _ready() -> void:
@@ -45,7 +46,14 @@ func _add_key_action(action_name: String, key_code: Key) -> void:
 		InputMap.action_add_event(action_name, event)
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.48:
+	if event is InputEventScreenTouch:
+		if event.pressed and look_touch_id == -1:
+			# Lock look to the finger that initially touches the right half.
+			if event.position.x >= get_viewport().get_visible_rect().size.x * 0.5:
+				look_touch_id = event.index
+		elif not event.pressed and event.index == look_touch_id:
+			look_touch_id = -1
+	elif event is InputEventScreenDrag and event.index == look_touch_id:
 		var invert := -1.0 if bool(SaveManager.get_setting("invert_look", false)) else 1.0
 		rotate_y(-event.relative.x * 0.004 * look_sensitivity)
 		pitch = clampf(pitch - event.relative.y * 0.004 * look_sensitivity * invert, -1.45, 1.45)
