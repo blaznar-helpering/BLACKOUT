@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+env:
+  ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
 jobs:
   build-tester:
     runs-on: ubuntu-latest
@@ -52,31 +58,62 @@ jobs:
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
 
-      - name: Configure Godot Android paths and tester signing
+      - name: Require permanent BLACKOUT signing key
+        shell: bash
+        run: |
+          for value in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
+            if [[ -z "\${!value}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $value. Configure the four permanent Android signing secrets before building updateable APKs."
+              exit 1
+            fi
+          done
+
+      - name: Configure Godot Android paths and permanent signing
         run: |
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/blackout-release.jks"
+          test -s "$HOME/.android/blackout-release.jks"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
-          sed -i "s|__DEBUG_KEYSTORE_PATH__|$HOME/.android/debug.keystore|g" godot/export_presets.cfg
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          path = Path("godot/export_presets.cfg")
+          text = path.read_text()
+          values = {
+              "keystore/release": str(Path.home() / ".android/blackout-release.jks"),
+              "keystore/release_user": os.environ["ANDROID_KEY_ALIAS"],
+              "keystore/release_password": os.environ["ANDROID_KEY_PASSWORD"],
+              "version/code": os.environ["GITHUB_RUN_NUMBER"],
+              "version/name": "0.1." + os.environ["GITHUB_RUN_NUMBER"],
+          }
+          for key, value in values.items():
+              escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+              new_value = key + "=" + escaped if key == "version/code" else key + '="' + escaped + '"'
+              text, count = re.subn(r"(?m)^" + re.escape(key) + r"=.*$", lambda _: new_value, text, count=1)
+              if count != 1:
+                  raise SystemExit("Could not set export preset field: " + key)
+          path.write_text(text)
+          PY
 
       - name: Import and validate Godot project
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
 
       - name: Export native Godot tester APK
         run: |
-          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-debug "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-release "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
           test -s "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
           file "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
 
       - name: Upload private tester build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BLACKOUT-Tester-Godot
+          name: BLACKOUT-Tester-Godot-Updateable
           path: ${{ runner.temp }}/BLACKOUT-Tester-Godot.apk
           if-no-files-found: error
           retention-days: 30
