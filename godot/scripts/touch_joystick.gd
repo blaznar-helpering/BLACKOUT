@@ -6,8 +6,9 @@ const RADIUS := 62.0
 
 func _ready() -> void:
 	add_to_group("touch_joystick")
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	visible = OS.get_name().to_lower() == "android" or OS.get_name().to_lower() == "ios" or DisplayServer.get_name().to_lower() == "android" or DisplayServer.get_name().to_lower() == "ios" or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = true
+	set_process_input(true)
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or get_tree().paused:
@@ -39,6 +40,8 @@ func _notification(what: int) -> void:
 
 func _draw() -> void:
 	var center := size * 0.5
-	draw_circle(center, RADIUS + 8.0, Color(0.04, 0.12, 0.15, 0.55))
+	draw_circle(center, RADIUS + 8.0, Color(0.025, 0.07, 0.09, 0.78))
+	draw_arc(center, RADIUS + 7.0, 0, TAU, 64, Color(0.2, 0.48, 0.52, 0.7), 2.0, true)
 	draw_arc(center, RADIUS, 0, TAU, 64, Color(0.35, 0.8, 0.85, 0.65), 2.0, true)
-	draw_circle(center + stick * RADIUS, 23.0, Color(0.45, 0.85, 0.9, 0.75))
+	draw_circle(center + stick * RADIUS, 23.0, Color(0.45, 0.85, 0.9, 0.92))
+	draw_string(ThemeDB.fallback_font, center + Vector2(-19, RADIUS + 25), "MOVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.72, 0.9, 0.92, 0.9))
