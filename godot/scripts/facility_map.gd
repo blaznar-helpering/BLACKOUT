@@ -1,0 +1,249 @@
+extends Node3D
+
+var surface_shader: Shader
+var preset := "Balanced"
+var brightness := 1.0
+var pending_boxes: Array = []
+
+func build(shader: Shader, graphics_preset: String, light_brightness: float) -> void:
+	surface_shader = shader
+	preset = graphics_preset
+	brightness = light_brightness
+	_build_materials()
+	_build_central_spine()
+	_build_side_wings()
+	_build_room_furnishings()
+	_build_lighting()
+	# Yield between batches so Android can render and process input.
+	for i in range(pending_boxes.size()):
+		var item: Array = pending_boxes[i]
+		_create_box(item[0], item[1], item[2], item[3], item[4], item[5])
+		if i % 32 == 31:
+			await get_tree().process_frame
+	pending_boxes.clear()
+
+var concrete: Material
+var dark_metal: Material
+var trim: Material
+var indicator: Material
+var glass: Material
+var floor_mat: Material
+const KING_MONSTER_SCRIPT := preload("res://scripts/king_monster.gd")
+
+func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) -> Material:
+	var material := ShaderMaterial.new()
+	material.shader = surface_shader
+	material.set_shader_parameter("base_color", color)
+	material.set_shader_parameter("metalness", metallic)
+	material.set_shader_parameter("surface_roughness", roughness)
+	material.set_shader_parameter("glow_color", glow)
+	return material
+
+func _build_materials() -> void:
+	concrete = _mat(Color(0.105, 0.145, 0.16), 0.22, 0.78)
+	floor_mat = _mat(Color(0.065, 0.09, 0.105), 0.35, 0.48)
+	dark_metal = _mat(Color(0.022, 0.035, 0.045), 0.72, 0.34)
+	trim = _mat(Color(0.16, 0.12, 0.085), 0.62, 0.38)
+	indicator = _mat(Color(0.32, 0.19, 0.075), 0.25, 0.42, Color(0.48, 0.16, 0.025))
+	glass = _mat(Color(0.10, 0.095, 0.075), 0.48, 0.24, Color(0.08, 0.045, 0.012))
+
+func _box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid := false) -> void:
+	pending_boxes.append([parent, label, size, pos, material, solid])
+
+func _create_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid: bool) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = label
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.position = pos
+	mesh_instance.material_override = material
+	parent.add_child(mesh_instance)
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = pos
+		var shape_node := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		shape_node.shape = shape
+		body.add_child(shape_node)
+		parent.add_child(body)
+
+func _room_shell(center_x: float, center_z: float, room_name: String, width := 10.0, depth := 12.0) -> void:
+	var left := center_x - width * 0.5
+	var right := center_x + width * 0.5
+	var front := center_z + depth * 0.5
+	var back := center_z - depth * 0.5
+	var inward_x := right if center_x < 0.0 else left
+	var outward_x := left if center_x < 0.0 else right
+	_box(self, room_name + "_Floor", Vector3(width, 0.3, depth), Vector3(center_x, -0.2, center_z), floor_mat, true)
+	_box(self, room_name + "_Ceiling", Vector3(width, 0.25, depth), Vector3(center_x, 4.75, center_z), dark_metal)
+	_box(self, room_name + "_OuterWall", Vector3(0.28, 5.0, depth), Vector3(outward_x, 2.3, center_z), concrete, true)
+	_box(self, room_name + "_BackWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, back), concrete, true)
+	_box(self, room_name + "_FrontWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, front), concrete, true)
+	# Open a proper doorway in the wall facing the central spine.
+	_box(self, room_name + "_DoorLintel", Vector3(0.28, 1.25, 3.0), Vector3(inward_x, 4.15, center_z), trim)
+	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete)
+	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete)
+	_box(self, room_name + "_Sign", Vector3(0.08, 0.42, 2.8), Vector3(inward_x + (0.18 if center_x < 0.0 else -0.18), 3.45, center_z), dark_metal)
+	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), indicator)
+
+func _build_central_spine() -> void:
+	_box(self, "SpineFloor", Vector3(8.0, 0.3, 152.0), Vector3(0, -0.2, -21), floor_mat, true)
+	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 152.0), Vector3(0, 4.75, -21), dark_metal)
+	# Leave three wide openings on each side so the player can enter the room wings.
+	var wall_sections := [[51.0, 25.0], [23.0, 7.0], [1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0], [-67.0, -77.0], [-83.0, -93.0]]
+	for section in wall_sections:
+		var middle: float = (float(section[0]) + float(section[1])) * 0.5
+		var length: float = absf(float(section[0]) - float(section[1]))
+		_box(self, "SpineLeftWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(-4, 2.3, middle), concrete, true)
+		_box(self, "SpineRightWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(4, 2.3, middle), concrete, true)
+	for i in range(24):
+		var z := -i * 4.0 - 2.0
+		_box(self, "SpineRibL_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(-3.78, 2.25, z), trim)
+		_box(self, "SpineRibR_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(3.78, 2.25, z), trim)
+		_box(self, "SpineCeilingPanel_%02d" % i, Vector3(2.2, 0.1, 1.4), Vector3(0, 4.57, z), dark_metal)
+		_box(self, "SpineLight_%02d" % i, Vector3(0.12, 0.06, 2.0), Vector3(0, 4.42, z), indicator)
+	_box(self, "SpineEndBulkhead", Vector3(3.6, 3.8, 0.4), Vector3(0, 1.8, -96.5), dark_metal)
+	_box(self, "SpineEndStatus", Vector3(2.4, 0.08, 0.08), Vector3(0, 3.25, -96.25), indicator)
+
+func _build_side_wings() -> void:
+	# Three large functional spaces branch off each side of the main corridor.
+	var rooms := [
+		[-9.5, -9.0, "WEST_SECURITY"],
+		[9.5, -9.0, "EAST_OBSERVATION"],
+		[-9.5, -27.0, "WEST_MEDICAL"],
+		[9.5, -27.0, "EAST_LAB"],
+		[-9.5, -45.0, "WEST_STORAGE"],
+		[9.5, -45.0, "EAST_CONTAINMENT"],
+		[-9.5, 11.0, "WEST_INTAKE"],
+		[9.5, 11.0, "EAST_BRIEFING"],
+		[-9.5, 29.0, "WEST_EQUIPMENT"],
+		[9.5, 29.0, "EAST_MAINTENANCE"],
+		[-9.5, -67.0, "WEST_ARCHIVES"],
+		[9.5, -67.0, "EAST_POWER_PLANT"],
+		[-9.5, -85.0, "WEST_DECONTAMINATION"],
+		[9.5, -85.0, "EAST_SPECIMEN_STORAGE"]
+	]
+	for room in rooms:
+		_room_shell(float(room[0]), float(room[1]), str(room[2]))
+
+func _build_room_furnishings() -> void:
+	# Security checkpoint: desks, equipment racks and a lit status wall.
+	_box(self, "SecurityDesk", Vector3(4.0, 0.95, 1.0), Vector3(-10.0, 0.45, -7.0), dark_metal)
+	_box(self, "SecurityDeskTop", Vector3(4.1, 0.1, 1.1), Vector3(-10.0, 0.98, -7.0), trim)
+	for i in range(3):
+		_box(self, "SecurityMonitor_%d" % i, Vector3(0.82, 0.58, 0.08), Vector3(-11.1 + i * 1.1, 1.65, -7.2), indicator)
+	# Observation room: raised platform and a broad reinforced viewing panel.
+	_box(self, "ObservationPlatform", Vector3(5.8, 0.35, 2.6), Vector3(9.5, 0.0, -7.0), trim)
+	_box(self, "ObservationGlass", Vector3(7.8, 2.7, 0.12), Vector3(9.5, 2.45, -14.75), glass)
+	for i in range(4):
+		_box(self, "ObservationFrame_%d" % i, Vector3(0.12, 3.0, 0.18), Vector3(6.0 + i * 2.3, 2.45, -14.65), dark_metal)
+	# Medical room: beds and wall-mounted cabinets.
+	for i in range(2):
+		var x := -11.3 + i * 3.2
+		_box(self, "MedicalBed_%d" % i, Vector3(1.25, 0.38, 3.0), Vector3(x, 0.45, -27.0), dark_metal)
+		_box(self, "MedicalMattress_%d" % i, Vector3(1.18, 0.16, 2.8), Vector3(x, 0.72, -27.0), concrete)
+		_box(self, "MedicalCabinet_%d" % i, Vector3(1.0, 1.8, 0.55), Vector3(x, 1.0, -32.0), trim)
+	# Research lab: benches, sample cases and equipment.
+	for i in range(3):
+		var x := 7.0 + i * 2.5
+		_box(self, "LabBench_%d" % i, Vector3(1.6, 0.9, 3.8), Vector3(x, 0.45, -27.0), dark_metal)
+		_box(self, "LabBenchTop_%d" % i, Vector3(1.65, 0.08, 3.85), Vector3(x, 0.94, -27.0), trim)
+		_box(self, "LabSampleCase_%d" % i, Vector3(0.72, 0.62, 0.72), Vector3(x, 1.3, -26.4), glass)
+	# Storage: shelves and crates.
+	for row in range(2):
+		for i in range(3):
+			var x := -12.0 + i * 2.4
+			var z := -43.0 - row * 4.0
+			_box(self, "StorageShelf_%d_%d" % [row, i], Vector3(1.8, 2.2, 0.65), Vector3(x, 1.1, z), dark_metal)
+			for level in range(3):
+				_box(self, "StorageCrate_%d_%d_%d" % [row, i, level], Vector3(0.58, 0.52, 0.58), Vector3(x, 0.45 + level * 0.58, z - 0.38), concrete)
+	# Containment: reinforced pod silhouettes behind the glass.
+	for i in range(3):
+		var x := 7.0 + i * 2.5
+		_box(self, "ContainmentPod_%d" % i, Vector3(1.45, 3.2, 1.3), Vector3(x, 1.6, -45.0), dark_metal)
+		_box(self, "ContainmentPodGlow_%d" % i, Vector3(0.9, 2.5, 0.08), Vector3(x, 1.7, -44.3), indicator)
+	# Rear spawn wing: intake reception, briefing bay, equipment storage and maintenance.
+	_box(self, "IntakeReceptionDesk", Vector3(3.8, 1.0, 1.1), Vector3(-9.5, 0.5, 11.0), dark_metal)
+	_box(self, "IntakeReceptionTop", Vector3(4.0, 0.12, 1.2), Vector3(-9.5, 1.06, 11.0), trim)
+	for i in range(3):
+		_box(self, "IntakeScreen_%d" % i, Vector3(0.72, 0.52, 0.08), Vector3(-10.6 + i * 1.1, 1.55, 10.5), indicator)
+	for i in range(3):
+		_box(self, "BriefingSeat_%d" % i, Vector3(1.35, 0.65, 1.2), Vector3(7.0 + i * 2.4, 0.35, 10.0), dark_metal)
+	_box(self, "BriefingTable", Vector3(5.8, 0.18, 2.0), Vector3(9.5, 0.85, 12.5), trim)
+	_box(self, "BriefingDisplay", Vector3(5.2, 2.5, 0.12), Vector3(9.5, 2.55, 16.65), glass)
+	for row in range(2):
+		for i in range(3):
+			var x := -12.0 + i * 2.4
+			var z := 27.0 + row * 3.0
+			_box(self, "RearStorageRack_%d_%d" % [row, i], Vector3(1.7, 2.5, 0.65), Vector3(x, 1.25, z), dark_metal)
+			for level in range(3):
+				_box(self, "RearStorageCrate_%d_%d_%d" % [row, i, level], Vector3(0.58, 0.52, 0.58), Vector3(x, 0.4 + level * 0.62, z - 0.4), concrete)
+	for i in range(4):
+		_box(self, "RearPipe_%d" % i, Vector3(0.18, 0.18, 34.0), Vector3(-2.7 + i * 1.8, 4.35, 22.0), trim)
+	_box(self, "SpawnDirectionSign", Vector3(0.08, 0.5, 2.4), Vector3(0.0, 3.5, 3.8), dark_metal)
+	_box(self, "SpawnDirectionGlow", Vector3(0.04, 0.05, 1.5), Vector3(0.0, 3.5, 3.72), indicator)
+
+	# Small floor-level cable channels and repeated wall warning panels.
+	for i in range(12):
+		var z := -i * 5.0 - 2.5
+		_box(self, "LeftCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(-3.65, 0.05, z), dark_metal)
+		_box(self, "RightCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(3.65, 0.05, z), dark_metal)
+		_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
+
+
+	# New deep-wing spaces: archive stacks, generator hardware, wash-down frames and specimen lockers.
+	for row in range(3):
+		for shelf in range(3):
+			var ax := -12.4 + float(shelf) * 2.8
+			var az := -63.0 - float(row) * 3.2
+			_box(self, "ArchiveRack_%d_%d" % [row, shelf], Vector3(1.9, 3.1, 0.55), Vector3(ax, 1.55, az), dark_metal)
+			for level in range(4):
+				_box(self, "ArchiveDrawer_%d_%d_%d" % [row, shelf, level], Vector3(1.55, 0.48, 0.62), Vector3(ax, 0.48 + float(level) * 0.72, az + 0.3), trim)
+	for i in range(4):
+		var px := 7.0 + float(i) * 1.7
+		_box(self, "PowerGenerator_%d" % i, Vector3(1.25, 3.0, 1.4), Vector3(px, 1.5, -67.0), dark_metal)
+		_box(self, "GeneratorWarning_%d" % i, Vector3(0.8, 0.08, 0.08), Vector3(px, 2.2, -66.25), indicator)
+		_box(self, "PowerCable_%d" % i, Vector3(0.18, 0.18, 5.0), Vector3(px, 3.8, -76.0), trim)
+	for i in range(3):
+		var dx := -12.0 + float(i) * 2.5
+		_box(self, "DeconFrame_%d" % i, Vector3(1.9, 3.4, 0.22), Vector3(dx, 1.7, -85.0), trim)
+		_box(self, "DeconPanel_%d" % i, Vector3(1.3, 2.6, 0.08), Vector3(dx, 1.7, -84.82), glass)
+	for i in range(4):
+		var sx := 7.0 + float(i) * 1.65
+		_box(self, "SpecimenLocker_%d" % i, Vector3(1.25, 3.3, 1.1), Vector3(sx, 1.65, -85.0), dark_metal)
+		_box(self, "SpecimenWindow_%d" % i, Vector3(0.82, 2.1, 0.08), Vector3(sx, 1.8, -84.42), glass)
+
+func _build_lighting() -> void:
+	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0, -67.0, -77.0, -87.0, -94.0]
+	var count := 2 if preset == "Battery Saver" else (6 if preset == "Ultra" else (4 if preset == "High" else 3))
+	for i in range(count):
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0, 3.9, light_positions[i])
+		lamp.light_color = Color(0.78, 0.62, 0.40)
+		lamp.light_energy = 0.58 * brightness
+		lamp.omni_range = 9.0
+		lamp.shadow_enabled = false
+		add_child(lamp)
+	# The new deep wing has its own low amber work lights.
+	var archive_light := OmniLight3D.new()
+	archive_light.position = Vector3(-9.5, 3.8, -67.0)
+	archive_light.light_color = Color(0.72, 0.48, 0.25)
+	archive_light.light_energy = 0.38 * brightness
+	archive_light.omni_range = 8.0
+	add_child(archive_light)
+	var power_light := OmniLight3D.new()
+	power_light.position = Vector3(9.5, 3.8, -85.0)
+	power_light.light_color = Color(0.78, 0.57, 0.32)
+	power_light.light_energy = 0.46 * brightness
+	power_light.omni_range = 8.0
+	add_child(power_light)
+	# A warmer light in the medical wing makes rooms visually distinct.
+	var medical_light := OmniLight3D.new()
+	medical_light.position = Vector3(-9.5, 3.8, -27.0)
+	medical_light.light_color = Color(0.78, 0.66, 0.48)
+	medical_light.light_energy = 0.42 * brightness
+	medical_light.omni_range = 8.0
+	add_child(medical_light)
+

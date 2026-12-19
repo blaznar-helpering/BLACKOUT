@@ -10,6 +10,16 @@ This document is the continuity reference for the main BLACKOUT game and its seq
 
 ## Established main-game elements
 
+### Chapter 1 opening — The Incident
+- The protagonist is already a scientist/researcher employed at the underground research facility before the opening.
+- After finishing a grocery shopping trip very late at night, around midnight, the protagonist drives home.
+- A reckless truck driver who is drunk loses control and collides with the protagonist's car. The accident is presented non-graphically; the screen cuts to black.
+- The protagonist then wakes in a medical/recovery bed inside the research facility where they work.
+- The protagonist does not understand how they arrived at the facility or what happened between the collision and waking up. Preserve this mystery; do not invent an explanation yet.
+- The facility is already in an abnormal, unsettling state when the protagonist wakes.
+
+## Established main-game elements
+
 - The game is first-person and linear, with a sci-fi horror/action tone.
 - The research facility is central to the mystery.
 - Photographs appear in the facility. At first they are disturbing, confusing, and not fully understood; later chapters should reveal why they matter.

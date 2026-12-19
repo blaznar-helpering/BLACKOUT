@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d12">
+<title>BLACKOUT — The Incident (Prototype)</title>
+<style>
+:root{color-scheme:dark;--bg:#080d12;--panel:rgba(7,13,19,.94);--line:#29414b;--cyan:#8eeeff;--muted:#9aabb2}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Inter,system-ui,Segoe UI,sans-serif;color:#e8f3f5}canvas{display:block;width:100%;height:100%;touch-action:none}
+#game{position:fixed;inset:0;z-index:0}#hud{position:absolute;inset:0;z-index:10;pointer-events:none;display:none}
+#topline{position:absolute;top:18px;left:20px;text-shadow:0 2px 8px #000;font-size:12px;letter-spacing:.18em;color:#b6cbd1}
+#objective{position:absolute;top:48px;left:20px;max-width:min(420px,75vw);font-size:14px;text-shadow:0 2px 8px #000}
+#crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;border:1px solid #d9faff;border-radius:50%;transform:translate(-50%,-50%);opacity:.85}
+#hint{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:8px 12px;background:#061016c9;border:1px solid #52717b;border-radius:6px;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+#save{position:absolute;right:20px;top:20px;color:#b4e8ed;font-size:11px;letter-spacing:.14em;opacity:0;transition:opacity .3s}
+#loading{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#14252c 0%,#070d12 58%,#030609 100%);transition:opacity .65s ease,visibility .65s ease}#loading.ready{opacity:0;visibility:hidden;pointer-events:none}.load-mark{font-size:clamp(32px,8vw,54px);font-weight:900;letter-spacing:.2em;color:#e8faff;text-shadow:0 0 28px #65d9eb55}.load-sub{font-size:10px;letter-spacing:.32em;color:#83d9e7;text-transform:uppercase}.load-track{width:min(230px,58vw);height:2px;background:#29414b;overflow:hidden}.load-track:after{content:"";display:block;width:38%;height:100%;background:#9cecff;box-shadow:0 0 12px #9cecff;animation:loadscan 1.35s ease-in-out infinite}@keyframes loadscan{from{transform:translateX(-110%)}to{transform:translateX(280%)}}#menu,#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#17252b80,#05090d88 78%);padding:18px}#modal{z-index:30}
+.panel{width:min(520px,100%);padding:clamp(22px,5vw,42px);background:rgba(5,12,18,.72);border:1px solid #5b8995;box-shadow:0 24px 90px #0009;backdrop-filter:blur(5px)}
+.kicker{font-size:10px;letter-spacing:.32em;color:#83d9e7;text-transform:uppercase}
+h1{font-size:clamp(42px,10vw,76px);letter-spacing:.12em;line-height:1;margin:14px 0 8px;font-weight:800}
+.subtitle{color:#a7bac0;font-size:13px;line-height:1.6;margin:0 0 26px}
+button{font:inherit;cursor:pointer;color:#eafaff;background:#10232b;border:1px solid #41616b;border-radius:4px;padding:13px 16px;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+button:active{transform:translateY(1px)}button.primary{background:#b5edf4;color:#071116;border-color:#d6fbff;font-weight:800}
+button:disabled{opacity:.35;cursor:not-allowed}
+.menu-actions{display:grid;gap:9px}.foot{margin-top:24px;color:#71858c;font-size:10px;line-height:1.6;letter-spacing:.08em}
+.settings-grid{display:grid;gap:16px;margin:18px 0}.setting-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.setting-row label{font-size:12px;letter-spacing:.08em;color:#c7d8dc}.setting-row output{font-size:12px;color:var(--cyan);font-variant-numeric:tabular-nums}.setting-row input[type=range],.setting-row select{grid-column:1/-1;width:100%;accent-color:#8eeeff}.setting-row select{background:#10232b;color:#eafaff;border:1px solid #41616b;padding:10px;border-radius:4px}.setting-check{display:flex;gap:10px;align-items:center;font-size:12px;color:#c7d8dc}.setting-check input{accent-color:#8eeeff;width:18px;height:18px}.modal-actions{display:flex;gap:10px;flex-wrap:wrap}.modal-actions button{flex:1;min-width:110px}
+#modal{display:none;background:#02070bd9;overflow-y:auto}.modalbox{width:min(540px,100%);max-height:calc(100dvh - 44px);overflow-y:auto;padding:28px;background:#091218;border:1px solid #42616b;box-shadow:0 20px 80px #000}
+.modalbox h2{font-size:20px;letter-spacing:.12em;margin:0 0 12px}.modalbox p{font-size:14px;color:#c2d1d5;line-height:1.7;white-space:pre-line}.modalbox button{margin-top:14px}
+#mobile{display:none;position:fixed;inset:0;z-index:12;pointer-events:none}
+#stick{position:absolute;left:clamp(18px,5vw,54px);bottom:clamp(18px,5vh,42px);width:104px;height:104px;border-radius:50%;background:rgba(8,19,25,.24);border:1px solid rgba(181,234,240,.28);box-shadow:inset 0 0 0 12px rgba(181,234,240,.035);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:34px;top:34px;width:34px;height:34px;border-radius:50%;background:rgba(155,231,240,.28);border:1px solid rgba(185,244,255,.55);box-shadow:0 2px 12px #0008}
+#lookzone{position:absolute;right:0;top:12%;width:58%;height:68%;pointer-events:auto;touch-action:none}
+#interact{position:absolute;right:clamp(18px,5vw,54px);bottom:clamp(20px,5vh,42px);pointer-events:auto;border-radius:14px;min-width:76px;height:54px;padding:0 18px;background:rgba(8,25,32,.72);border-color:rgba(156,232,240,.5);font-size:10px;backdrop-filter:blur(8px)}
+#run{position:absolute;right:clamp(106px,18vw,150px);bottom:clamp(22px,5vh,44px);pointer-events:auto;padding:13px 15px;background:rgba(8,25,32,.68);border-color:rgba(156,232,240,.35);font-size:10px;backdrop-filter:blur(8px)}
+#pause{position:absolute;right:18px;top:16px;pointer-events:auto;padding:9px 12px}
+@media(pointer:coarse){#hint{display:none}}
+@media(orientation:landscape) and (max-height:600px){#menu{padding:10px}.panel{width:min(720px,90vw);padding:16px 26px}.panel h1{font-size:clamp(38px,7vw,54px);margin:8px 0 5px}.subtitle{margin-bottom:12px}.menu-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.menu-actions button{padding:10px 12px}.foot{margin-top:12px;font-size:9px}.kicker{font-size:9px}}@media(max-width:560px){#topline{top:12px;left:12px;font-size:10px}#objective{top:36px;left:12px;font-size:12px}#save{top:12px;right:12px}#pause{top:12px;right:12px}}
+
+#intro{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 45%,#17262c,#030609 78%)}#intro .intro-card{width:min(680px,100%);padding:clamp(24px,6vw,52px);background:#071117ed;border:1px solid #45616b;box-shadow:0 24px 100px #000d}#intro .intro-step{font-size:10px;letter-spacing:.3em;color:#8eeeff;text-transform:uppercase}#intro h2{font-size:clamp(27px,6vw,46px);letter-spacing:.09em;margin:18px 0 12px}#intro p{color:#c4d3d7;line-height:1.8;font-size:15px;white-space:pre-line;min-height:100px}#intro .intro-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}#intro .intro-actions button{flex:1;min-width:130px}#intro .intro-note{font-size:10px;color:#71858c;letter-spacing:.12em;margin-top:18px}
+
+/* Opening cinematic: full-screen animated prologue scenes. */
+#cinematic{position:fixed;inset:0;z-index:45;display:none;overflow:hidden;background:#05090d;color:#edfaff;font-family:Inter,system-ui,sans-serif}
+#cinematic.show{display:block}
+.cine-scene{position:absolute;inset:0;display:none;overflow:hidden}
+.cine-scene.active{display:block}
+.cine-caption{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);width:min(780px,88vw);padding:16px 22px;background:#03080ddd;border:1px solid #55747b;text-align:center;font-size:clamp(13px,2.1vw,18px);line-height:1.55;letter-spacing:.035em;z-index:8}
+.cine-label{position:absolute;top:5%;left:5%;z-index:8;color:#9cecff;font-size:11px;letter-spacing:.28em}
+.cine-skip{position:absolute;z-index:12;right:22px;top:20px;background:#07151dcc}
+.store{background:linear-gradient(#17252a 0 16%,#29363a 16% 72%,#141c20 72%)}
+.store-light{position:absolute;inset:0 10% 30%;background:repeating-linear-gradient(90deg,transparent 0 17%,#b9efff12 17.2% 17.6%),linear-gradient(180deg,#a9d9e622,transparent 65%)}
+.shelf{position:absolute;top:18%;height:52%;width:18%;background:linear-gradient(90deg,#182328,#526168 8% 12%,#172329 13% 88%,#66747a 90%,#182328);border:5px solid #111b20;box-shadow:0 12px 25px #0008}
+.shelf:before,.shelf:after{content:"";position:absolute;left:0;right:0;height:7px;background:#87959a;box-shadow:0 70px #87959a,0 140px #87959a}
+.shelf:before{top:28%}.shelf:after{top:62%}
+.shelf.left{left:7%}.shelf.right{right:7%}
+.products{position:absolute;inset:22% 2% 15%;background:repeating-linear-gradient(90deg,transparent 0 12%,#e0a85a 12.5% 15%,transparent 15.5% 21%,#8dbd8a 21.5% 24%,transparent 24.5% 31%,#c96e5d 31.5% 34%);filter:drop-shadow(0 3px 3px #000)}
+.aisle{position:absolute;left:26%;right:26%;top:18%;bottom:0;background:linear-gradient(90deg,#263238,#6d7775 48%,#263238);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.cart{position:absolute;left:50%;bottom:19%;width:150px;height:125px;transform:translateX(-50%);animation:cart-roll 5s ease-in-out infinite}
+.cart-basket{position:absolute;left:12px;top:0;width:126px;height:76px;border:5px solid #c3d2d3;border-top:0;transform:skew(-9deg);background:repeating-linear-gradient(0deg,#83979b22 0 10px,transparent 10px 18px)}
+.cart-basket:after{content:"";position:absolute;left:8px;right:8px;top:12px;height:22px;background:linear-gradient(90deg,#e3a54d 0 18%,transparent 18% 26%,#7cbd83 26% 47%,transparent 47% 54%,#c86d5e 54% 75%,transparent 75% 82%,#9cc8dc 82%)}
+.cart-handle{position:absolute;left:0;top:-8px;width:35px;height:65px;border-left:5px solid #c3d2d3;transform:rotate(-18deg)}
+.cart-wheels{position:absolute;left:28px;top:76px;width:90px;height:24px;border-bottom:7px solid #b8c9cc;border-left:7px solid #b8c9cc;border-right:7px solid #b8c9cc;border-radius:0 0 50% 50%}
+.person{position:absolute;left:calc(50% - 115px);bottom:18%;width:44px;height:145px;animation:person-walk 5s ease-in-out infinite}
+.person:before{content:"";position:absolute;left:8px;top:0;width:32px;height:32px;border-radius:50%;background:#b9c0bc}
+.person:after{content:"";position:absolute;left:0;top:35px;width:46px;height:85px;border-radius:15px 15px 6px 6px;background:#344e58;box-shadow:-14px 83px 0 -7px #1a252b,15px 83px 0 -7px #1a252b}
+.drive{background:linear-gradient(#101d29 0 45%,#222d33 45% 100%)}
+.night-sky{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 52%,#3d5360,#0a111a 68%)}
+.road{position:absolute;left:15%;right:15%;top:40%;bottom:-8%;background:linear-gradient(90deg,#151b20,#3b4142 50%,#151b20);clip-path:polygon(43% 0,57% 0,100% 100%,0 100%)}
+.road:after{content:"";position:absolute;left:49%;top:8%;height:90%;width:3px;background:repeating-linear-gradient(#d6c99b 0 30px,transparent 30px 65px);transform:perspective(90px) rotateX(8deg)}
+.dash{position:absolute;left:0;right:0;bottom:-5%;height:30%;background:linear-gradient(#303b40,#090e12);clip-path:polygon(28% 0,72% 0,100% 100%,0 100%)}
+.wheel{position:absolute;left:50%;bottom:4%;width:150px;height:150px;transform:translateX(-50%);border:14px solid #11191e;border-radius:50%;box-shadow:inset 0 0 0 5px #59656a}
+.truck{position:absolute;left:50%;top:35%;width:clamp(100px,18vw,190px);height:clamp(100px,22vh,180px);transform:translateX(-50%) scale(.15);opacity:0;animation:truck-approach 6s linear forwards}
+.truck-cab{position:absolute;left:15%;right:15%;top:35%;height:60%;background:linear-gradient(90deg,#35434a,#879398 45%,#35434a);border:5px solid #111b20}
+.truck-cab:before{content:"";position:absolute;left:12%;right:12%;top:10%;height:35%;background:#b9e8f0;opacity:.65}
+.truck-trailer{position:absolute;left:0;right:0;top:0;height:42%;background:linear-gradient(90deg,#4a555a,#9aa5a5,#4a555a);border:5px solid #172126}
+.headlight{position:absolute;bottom:2%;width:38%;height:20%;background:#fff3c2;filter:blur(12px);box-shadow:0 0 50px 30px #ffe9ad99}
+.headlight.one{left:5%}.headlight.two{right:5%}
+.blackout{position:absolute;inset:0;background:#000;opacity:0;z-index:7;pointer-events:none}
+.recovery{background:radial-gradient(ellipse at 50% 45%,#233b42,#080d12 75%)}
+.recovery-bed{position:absolute;left:50%;top:55%;width:min(48vw,430px);height:90px;transform:translate(-50%,-50%);background:linear-gradient(#d7e0df 0 12%,#5e7f86 13% 100%);border:8px solid #839397;box-shadow:0 24px 35px #0009}
+.recovery-bed:before{content:"";position:absolute;left:5%;right:5%;top:-38px;height:32px;background:#e3e9e6;border-radius:18px}
+.recovery-bed:after{content:"";position:absolute;left:4%;right:4%;bottom:-28px;height:28px;border-left:6px solid #87989b;border-right:6px solid #87989b}
+.recovery-monitor{position:absolute;right:12%;top:22%;width:100px;height:75px;border:9px solid #52666c;background:#0d3036;box-shadow:0 0 24px #55e7ec33}
+.recovery-monitor:after{content:"";position:absolute;left:10%;right:10%;top:50%;height:2px;background:#8df8eb;box-shadow:12px -8px 0 -0px #8df8eb,25px 4px 0 #8df8eb}
+.cine-fade{animation:fade-black 1.1s ease forwards}
+@keyframes impactflash{from{opacity:.2}to{opacity:1}}@keyframes cart-roll{0%,15%{transform:translateX(-50%) translateY(0)}65%,100%{transform:translateX(calc(-50% + 28px)) translateY(0)}}
+@keyframes person-walk{0%,15%{transform:translateX(-15px)}65%,100%{transform:translateX(12px)}}
+@keyframes truck-approach{0%{transform:translateX(-50%) scale(.15);opacity:0}25%{opacity:1}100%{transform:translateX(-50%) scale(1.55);opacity:1}}
+@keyframes fade-black{to{opacity:1}}
+@media(orientation:portrait){.shelf{width:22%}.cart{transform:translateX(-50%) scale(.78);transform-origin:bottom}.person{transform:scale(.8);transform-origin:bottom}.cine-caption{bottom:7%;padding:12px 14px}.recovery-bed{width:70vw}}
+\n</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading" aria-live="polite"><div class="load-mark">BLACKOUT</div><div class="load-sub">Initializing research facility</div><div class="load-track"></div><div class="foot">PLEASE WAIT · CHAPTER 01</div></div>
+
+
+<div id="cinematic" aria-label="BLACKOUT opening cinematic">
+ <button class="cine-skip" id="cineSkip">SKIP INTRO</button>
+ <section class="cine-scene store active" id="cineStore">
+  <div class="cine-label">00:14 AM · 24-HOUR MARKET</div><div class="store-light"></div><div class="aisle"></div>
+  <div class="shelf left"><div class="products"></div></div><div class="shelf right"><div class="products"></div></div>
+  <div class="person"></div><div class="cart"><div class="cart-handle"></div><div class="cart-basket"></div><div class="cart-wheels"></div></div>
+  <div class="cine-caption">One last grocery run before heading home from the research facility.</div>
+ </section>
+ <section class="cine-scene drive" id="cineDrive">
+  <div class="cine-label">01:03 AM · ON THE ROAD</div><div class="night-sky"></div><div class="road"></div><div class="truck"><div class="truck-trailer"></div><div class="truck-cab"><i class="headlight one"></i><i class="headlight two"></i></div></div><div class="dash"></div><div class="wheel"></div>
+  <div class="cine-caption">The roads are empty. In the mirror, a truck drifts across the lanes.</div>
+ </section>
+ <section class="cine-scene" id="cineImpact" style="background:#070b10">
+  <div class="cine-label">THE INCIDENT</div><div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#d9f5ff,#8eb3c0 18%,#111b22 42%,#020407 75%);animation:impactflash 1.5s ease-in-out infinite alternate"></div>
+  <div class="blackout" id="cineBlackout"></div><div class="cine-caption">A blinding flash. The sound disappears. Everything goes dark.</div>
+ </section>
+ <section class="cine-scene recovery" id="cineRecovery">
+  <div class="cine-label">UNKNOWN TIME · RESEARCH FACILITY</div><div class="recovery-monitor"></div><div class="recovery-bed"></div>
+  <div class="cine-caption">Beep… beep… Your eyes open. You're in the recovery ward. How did you get back here?</div>
+ </section>
+</div>\n<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle"><div class="intro-card"><div class="intro-step" id="introStep">PROLOGUE · 01 / 04</div><h2 id="introTitle">THE LAST GROCERY RUN</h2><p id="introText"></p><div class="intro-actions"><button id="introNext" class="primary">Continue</button><button id="introSkip">Skip prologue</button></div><div class="intro-note">BLACKOUT · CHAPTER 01 — THE INCIDENT</div></div></div>
+<div id="menu">
+ <div class="panel">
+  <div class="kicker">A story-driven sci-fi horror prototype</div>
+  <h1>BLACKOUT</h1>
+  <p class="subtitle">THE INCIDENT · CHAPTER 01<br>Research Facility // Internal access only</p>
+  <div class="menu-actions">
+   <button class="primary" id="newGame">New Game</button>
+   <button id="resume" style="display:none">Resume</button>
+   <button id="continue" disabled>Continue</button>
+   <button id="settings">Settings</button>
+   <button id="credits">Credits</button>
+   <button id="downloadApk" onclick="window.location.href='https://github.com/blaznar-helpering/BLACKOUT/releases/latest'">Download Android APK</button>
+  </div>
+  <div class="foot">PROTOTYPE BUILD · FICTIONAL ENVIRONMENT · PROGRESS SAVES LOCALLY ON THIS DEVICE</div>
+ </div>
+</div>
+<div id="modal"><div class="modalbox"><h2 id="modalTitle">NOTICE</h2><p id="modalText"></p><button class="primary" id="modalClose">Close</button></div></div>
+<div id="hud">
+ <div id="topline">BLACKOUT // THE INCIDENT</div><div id="objective">OBJECTIVE — Reach the security terminal.</div>
+ <div id="crosshair"></div><div id="hint">[ E ] INTERACT</div><div id="save">PROGRESS SAVED</div>
+ <button id="pause">PAUSE</button>
+</div>
+<div id="mobile">
+ <div id="stick"><div id="knob"></div></div><div id="lookzone"></div>
+ <button id="interact">USE</button><button id="run">RUN</button>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const root=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070d12);scene.fog=new THREE.FogExp2(0x091218,.035);
+const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.08,100);camera.position.set(0,1.65,8);
+const renderer=new THREE.WebGLRenderer({antialias:innerWidth>900,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9bbdc9,0x10171c,1.05));
+const cameraLight=new THREE.PointLight(0x9bd9e8,1.0,9);cameraLight.position.set(0,1.55,0);camera.add(cameraLight);scene.add(camera);
+const mats={floor:new THREE.MeshStandardMaterial({color:0x29343a,roughness:.88}),wall:new THREE.MeshStandardMaterial({color:0x263238,roughness:.9}),dark:new THREE.MeshStandardMaterial({color:0x101a20,roughness:.8}),metal:new THREE.MeshStandardMaterial({color:0x52636a,metalness:.72,roughness:.45}),glass:new THREE.MeshStandardMaterial({color:0x6b9ba1,emissive:0x102d32,roughness:.25}),light:new THREE.MeshBasicMaterial({color:0x9cecff}),red:new THREE.MeshBasicMaterial({color:0xff4b3e}),photo:new THREE.MeshStandardMaterial({color:0xd2cbb9,roughness:1})};
+function box(name,x,y,z,sx,sy,sz,mat,opts={}){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.name=name;m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;scene.add(m);if(opts.interactive)interactables.push(m);return m}
+const interactables=[];const lights=[];
+box('floor',0,-.15,-9,10,.3,52,mats.floor);
+box('ceiling',0,3.45,-9,10,.25,52,mats.dark);
+box('left wall',-5,1.6,-9,.25,3.4,52,mats.wall);box('right wall',5,1.6,-9,.25,3.4,52,mats.wall);
+for(let z=12;z>-34;z-=5){
+ box('ceiling beam',0,3.22,z,10,.22,.22,mats.dark);
+ box('overhead light',0,3.08,z-1,1.6,.06,.28,mats.light);
+ const l=new THREE.PointLight(0x91cbd8,1.25,11);l.position.set(0,2.8,z-1);scene.add(l);lights.push(l);
+ box('wall panel',-4.84,1.7,z-2,.06,1.1,1.3,mats.metal);
+ box('wall panel',4.84,1.7,z-2,.06,1.1,1.3,mats.metal);
+}
+
+// Enclosed recovery ward with a detailed hospital bed and proper perimeter walls.
+box('recovery room rear wall',0,1.7,17.0,10,.25,.35,mats.wall);
+box('recovery room left partition',-3.65,1.65,10.5,.16,3.3,13,mats.glass);
+box('recovery room right partition',3.65,1.65,10.5,.16,3.3,13,mats.glass);
+for(const x of [-3.55,3.55])box('ward partition frame',x,1.6,8.2,.12,3.1,.18,mats.metal);
+const bedX=-2.15,bedZ=8.6;
+box('hospital bed chassis',bedX,.48,bedZ,1.22,.18,2.35,mats.metal);
+box('hospital bed mattress',bedX,.72,bedZ,1.12,.22,2.2,new THREE.MeshStandardMaterial({color:0xb9c5c5,roughness:.92}));
+box('hospital bed pillow',bedX,.87,bedZ-.82,.72,.16,.42,new THREE.MeshStandardMaterial({color:0xd5dddd,roughness:1}));
+box('folded medical blanket',bedX,.86,bedZ+.35,1.08,.12,.9,new THREE.MeshStandardMaterial({color:0x547b83,roughness:1}));
+for(const x of [bedX-.48,bedX+.48]){for(const z of [bedZ-.92,bedZ+.92]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.48,12),mats.metal);leg.position.set(x,.24,z);scene.add(leg);const wheel=new THREE.Mesh(new THREE.TorusGeometry(.075,.025,8,12),mats.dark);wheel.rotation.y=Math.PI/2;wheel.position.set(x,.075,z);scene.add(wheel)}box('hospital safety rail',x,.98,bedZ+.12,.055,.32,1.15,mats.metal)}
+box('bed headboard',bedX,1.0,bedZ-1.15,1.3,.48,.12,mats.metal);box('bed footboard',bedX,.92,bedZ+1.15,1.3,.32,.12,mats.metal);
+box('recovery monitor cart',-.55,.82,7.45,.52,1.45,.5,mats.dark);box('recovery monitor screen',-.55,1.72,7.45,.68,.52,.12,mats.metal);box('recovery monitor glass',-.55,1.72,7.375,.54,.37,.025,new THREE.MeshBasicMaterial({color:0x164b51}));box('recovery monitor trace',-.55,1.74,7.35,.38,.025,.012,mats.light);
+box('medical equipment cabinet',2.7,1.1,12.2,1.25,2.1,.65,mats.dark);for(let y=.55;y<1.9;y+=.42)box('cabinet drawer',2.7,y,11.86,1.12,.035,.025,mats.metal);
+box('recovery unit sign',0,2.65,5.8,2.6,.42,.08,mats.dark);box('recovery unit sign glow',0,2.65,5.75,2.25,.06,.025,mats.light);
+for(const x of [-2.8,0,2.8]){box('ward ceiling light',x,3.18,9.5,1.35,.06,.32,mats.light);const glow=new THREE.PointLight(0x9bd9e8,.7,8);glow.position.set(x,2.9,9.5);scene.add(glow)}
+
+for(let i=0;i<5;i++){const x=i%2===0?-3.6:3.6,z=4-i*6;box('equipment crate',x,.65,z,1.2,1.3,1.1,mats.dark);box('crate stripe',x,.67,z-.56,1.22,.08,.025,mats.metal)}
+// A framed staff photograph: a visual clue, deliberately unexplained.
+const frame=box('photograph frame',-2.25,1.8,1.5,.95,1.15,.12,mats.metal,{interactive:true});
+const photo=box('staff photograph',-2.25,1.8,1.425,.78,.96,.025,mats.photo,{interactive:true});
+const portrait=new THREE.Group();portrait.position.set(-2.25,1.8,1.39);scene.add(portrait);
+for(let i=0;i<3;i++){const head=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),new THREE.MeshStandardMaterial({color:[0x8a9a9b,0x9b8f82,0x778b8c][i]}));head.position.set((i-1)*.22,.18,0);portrait.add(head);const body=new THREE.Mesh(new THREE.BoxGeometry(.16,.3,.08),mats.metal);body.position.set((i-1)*.22,-.08,0);portrait.add(body)}
+// The tiny shape at the far edge is only a strange photographic detail; no explanation is given.
+const tiny=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0x080b0e}));tiny.position.set(.32,.32,.015);portrait.add(tiny);
+box('terminal stand',2.2,.7,-5,1.1,1.4,.8,mats.dark);
+const terminal=box('security terminal',2.2,1.65,-5,.92,.55,.12,mats.glass,{interactive:true});
+const terminalScreen=box('terminal screen',2.2,1.65,-4.925,.82,.43,.02,new THREE.MeshBasicMaterial({color:0x0a555d}));
+box('terminal status',2.2,1.27,-4.91,.18,.045,.025,mats.red);
+const door=box('sealed bulkhead',0,1.55,-15,4.6,3.1,.35,mats.metal);
+box('door stripe',0,1.7,-14.8,3.7,.12,.04,mats.red);
+const checkpoint=box('checkpoint beacon',-3.8,.5,-24,.35,1,.35,new THREE.MeshStandardMaterial({color:0x154d4c,emissive:0x0c7773}));
+const beaconLight=new THREE.PointLight(0x30e5ca,1.4,6);beaconLight.position.set(-3.8,1.3,-24);scene.add(beaconLight);
+for(let z=-18;z>-31;z-=4){box('far wall detail',-4.82,1.4,z,.05,1,.9,mats.metal);box('far wall detail',4.82,1.4,z,.05,1,.9,mats.metal)}
+// Environmental dressing: utility conduits, hazard markings, vents and facility signage.
+const pipeMat=new THREE.MeshStandardMaterial({color:0x34474d,metalness:.68,roughness:.5});
+const stripeMat=new THREE.MeshBasicMaterial({color:0xd6a83e});
+for(const side of [-1,1]){
+ const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,43,10),pipeMat);pipe.rotation.x=Math.PI/2;pipe.position.set(side*4.55,2.72,-9);scene.add(pipe);
+ const thinPipe=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,43,8),mats.metal);thinPipe.rotation.x=Math.PI/2;thinPipe.position.set(side*4.32,2.88,-9);scene.add(thinPipe);
+ for(let z=9;z>-30;z-=8){
+  box('ventilation unit',side*4.68,2.45,z,.12,.38,1.25,mats.dark);
+  box('vent grille',side*4.60,2.45,z,.035,.25,.88,mats.metal);
+ }
+}
+for(let z=6;z>-29;z-=6){
+ for(let i=0;i<5;i++)box('floor hazard dash',-1.8+i*.9,-.0,z, .48,.018,.11,stripeMat);
+ box('ceiling cable tray',0,3.05,z,2.6,.06,.18,pipeMat);
+}
+box('sector sign backing',0,2.55,-10.8,2.2,.42,.08,mats.dark);
+box('sector sign glow',0,2.55,-10.74,1.75,.08,.025,mats.light);
+// Additional 3D research-facility dressing: layered wall ribs, observation glass,
+ // floor insets, ceiling service modules and illuminated hazard housings.
+ const ribMat=new THREE.MeshStandardMaterial({color:0x18262d,metalness:.55,roughness:.62});
+ const insetMat=new THREE.MeshStandardMaterial({color:0x34464d,metalness:.35,roughness:.72});
+ const glowMat=new THREE.MeshStandardMaterial({color:0x6edce8,emissive:0x17616c,emissiveIntensity:1.15,roughness:.35});
+ for(const side of [-1,1]){
+  for(let z=10;z>-30;z-=5){
+   box('structural wall rib',side*4.72,1.65,z,.18,3.15,.22,ribMat);
+   box('wall inset panel',side*4.70,1.72,z-1.35,.035,1.05,1.7,insetMat);
+   box('panel status strip',side*4.675,2.35,z-1.35,.025,.035,.82,glowMat);
+  }
+ }
+ for(let z=8;z>-29;z-=7){
+  box('ceiling service housing',0,3.22,z,2.8,.16,.85,ribMat);
+  box('ceiling light diffuser',0,3.12,z-.08,1.85,.035,.36,glowMat);
+  for(const x of [-1.65,1.65])box('ceiling bolt housing',x,3.12,z,.12,.12,.52,mats.metal);
+  box('floor access plate',0,.012,z-2.4,1.25,.025,1.05,insetMat);
+  for(const x of [-.48,.48])box('floor plate seam',x,.03,z-2.4,.025,.012,.9,mats.metal);
+ }
+ // A recessed observation window gives the corridor a layered laboratory feel.
+ box('observation window frame',-4.82,1.85,-7.5,.08,1.55,3.2,mats.metal);
+ box('observation window glass',-4.765,1.85,-7.5,.025,1.28,2.9,new THREE.MeshPhysicalMaterial({color:0x28515a,transparent:true,opacity:.38,roughness:.18,metalness:.25}));
+ for(let y=1.25;y<=2.35;y+=.55)box('window reinforcement',-4.74,y,-7.5,.035,.045,2.92,mats.metal);
+ // Wall-mounted emergency direction markers.
+ for(const z of [-2,-12,-22]){box('emergency marker housing',4.72,2.55,z,.12,.34,.9,ribMat);box('emergency marker glow',4.65,2.55,z,.025,.12,.62,glowMat);}
+ 
+const warningLamp=box('warning beacon',-4.62,2.85,-15.5,.12,.22,.12,mats.red);
+const warningPoint=new THREE.PointLight(0xff493e,.75,5);warningPoint.position.set(-4.3,2.8,-15.5);scene.add(warningPoint);
+
+const clock=new THREE.Clock();let started=false,unlocked=false,checkpointReached=false,photoRead=false,move={x:0,y:0},running=false,lookPointer=null,lastSave=0;
+const state={x:0,z:11,yaw:0,pitch:0,objective:0,photoRead:false,unlocked:false,checkpoint:false,introSeen:false};
+const menu=document.getElementById('menu'),hud=document.getElementById('hud'),modal=document.getElementById('modal'),hint=document.getElementById('hint'),objective=document.getElementById('objective'),continueBtn=document.getElementById('continue');
+const saveKey='blackout-prototype-save-v1';
+let yaw=0,pitch=0;
+function hasSave(){try{const d=JSON.parse(localStorage.getItem(saveKey)||'null');return !!d&&Number.isFinite(d.x)&&Number.isFinite(d.z)&&Number.isFinite(d.yaw)&&Number.isFinite(d.pitch)}catch{return false}}
+function refreshContinue(){continueBtn.disabled=!hasSave()}
+refreshContinue();
+function showModal(title,text){document.getElementById('modalTitle').textContent=title;document.getElementById('modalText').textContent=text;modal.style.display='flex';}
+document.getElementById('modalClose').onclick=()=>modal.style.display='none';
+function save(){try{const payload={version:1,x:camera.position.x,z:camera.position.z,yaw,pitch,objective:state.objective,photoRead,unlocked,checkpointReached,introSeen:state.introSeen};localStorage.setItem(saveKey,JSON.stringify(payload));refreshContinue();const s=document.getElementById('save');s.style.opacity=1;setTimeout(()=>s.style.opacity=0,1200);return true}catch{return false}}
+function restore(){try{const d=JSON.parse(localStorage.getItem(saveKey)||'null');if(!d||!Number.isFinite(d.x)||!Number.isFinite(d.z)||!Number.isFinite(d.yaw)||!Number.isFinite(d.pitch))return false;camera.position.set(THREE.MathUtils.clamp(d.x,-4.1,4.1),1.65,THREE.MathUtils.clamp(d.z,-31,11.5));yaw=d.yaw;pitch=THREE.MathUtils.clamp(d.pitch,-1.25,1.25);state.objective=THREE.MathUtils.clamp(Number.isInteger(d.objective)?d.objective:0,0,3);photoRead=!!d.photoRead;unlocked=!!d.unlocked;checkpointReached=!!d.checkpointReached;state.introSeen=!!d.introSeen;door.visible=!unlocked;terminalScreen.material.color.set(unlocked?0x35d6b5:0x0a555d);updateObjective();return true}catch{return false}}
+function updateObjective(){objective.textContent=state.objective===0?'OBJECTIVE — Reach the security terminal.':state.objective===1?'OBJECTIVE — Find a way through the sealed bulkhead.':state.objective===2?'OBJECTIVE — Reach the marked checkpoint.':'CHAPTER 01 — PROTOTYPE SECTION COMPLETE';}
+function enterGameplay(){stopCinematic();camera.rotation.order='YXZ';document.getElementById('intro').style.display='none';menu.style.display='none';modal.style.display='none';hud.style.display='block';started=true;document.getElementById('resume').style.display='none';document.getElementById('mobile').style.display=matchMedia('(pointer:coarse)').matches?'block':'none';updateObjective();save();lastSave=performance.now();if(!matchMedia('(pointer:coarse)').matches)renderer.domElement.requestPointerLock?.()}
+const introScenes=[
+ {step:'PROLOGUE · 01 / 04',title:'THE LAST GROCERY RUN',text:'It is almost midnight. After a long day at the research facility, you finish a late grocery run and load the bags into your car. Tomorrow is another shift in the underground research division.'},
+ {step:'PROLOGUE · 02 / 04',title:'THE DRIVE HOME',text:'The roads are quiet. The clock keeps moving past midnight. Headlights appear behind you: a truck is approaching erratically, drifting across its lane.'},
+ {step:'PROLOGUE · 03 / 04',title:'THE COLLISION',text:'The truck driver is drunk and loses control. A sudden crash. The sound cuts out. The screen goes black.'},
+ {step:'PROLOGUE · 04 / 04',title:'RESEARCHER RECOVERY UNIT',text:'A faint electronic beep. Your eyes open. You are lying in a medical bed inside the underground research facility where you work as a scientist. Emergency lights flicker. The facility is silent. You have no idea how you got here.'}
+];let introIndex=0;
+let cineTimers=[];function stopCinematic(){cineTimers.forEach(clearTimeout);cineTimers=[];document.getElementById('cinematic').classList.remove('show');document.querySelectorAll('.cine-scene').forEach(s=>s.classList.remove('active'));}function showIntro(){stopCinematic();const root=document.getElementById('cinematic');root.classList.add('show');document.getElementById('menu').style.display='none';const scenes=['cineStore','cineDrive','cineImpact','cineRecovery'];const durations=[6500,6500,2600,5000];let i=0;function play(){if(i>=scenes.length){stopCinematic();state.introSeen=true;enterGameplay();return}document.querySelectorAll('.cine-scene').forEach(s=>s.classList.remove('active'));const el=document.getElementById(scenes[i]);el.classList.add('active');if(i===2){const flash=el.querySelector('div[style]');flash.style.animation='none';void flash.offsetWidth;flash.style.animation='impactflash 1.5s ease-in-out infinite alternate';cineTimers.push(setTimeout(()=>document.getElementById('cineBlackout').classList.add('cine-fade'),900));}i++;cineTimers.push(setTimeout(play,durations[i-1]));}play();}
+function advanceIntro(){if(introIndex<introScenes.length-1){introIndex++;const s=introScenes[introIndex];document.getElementById('introStep').textContent=s.step;document.getElementById('introTitle').textContent=s.title;document.getElementById('introText').textContent=s.text;document.getElementById('introNext').textContent=introIndex===introScenes.length-1?'Wake Up':'Continue';}else{state.introSeen=true;enterGameplay()}}
+document.getElementById('introNext').onclick=advanceIntro;document.getElementById('introSkip').onclick=()=>{state.introSeen=true;enterGameplay()};document.getElementById('cineSkip').onclick=()=>{stopCinematic();state.introSeen=true;enterGameplay()};
+function begin(load){if(load&&!restore()){refreshContinue();showModal('SAVE NOT FOUND','No valid local save was found. Start a new game instead.');return}if(!load){camera.position.set(0,1.65,10.8);yaw=0;pitch=0;state.objective=0;photoRead=false;unlocked=false;checkpointReached=false;state.introSeen=false;door.visible=true;terminalScreen.material.color.set(0x0a555d);mats.red.color.set(0xff4b3e);try{localStorage.removeItem(saveKey)}catch{}}
+ if(!load&&!state.introSeen){showIntro();return}enterGameplay();}
+function requestImmersiveDisplay(){try{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});}catch(e){}}document.getElementById('newGame').onclick=()=>{requestImmersiveDisplay();begin(false)};continueBtn.onclick=()=>{requestImmersiveDisplay();begin(true)};document.getElementById('resume').onclick=()=>enterGameplay();
+const settingsKey='blackout-settings-v1';
+const defaults={quality:'balanced',sensitivity:1,fov:74,brightness:1.05,invertY:false};
+function readSettings(){try{return {...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{return {...defaults}}}
+let settings=readSettings();
+function applySettings(){const ratios={low:.4,balanced:.58,high:.78};renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio*ratios[settings.quality],1.65)));camera.fov=THREE.MathUtils.clamp(Number(settings.fov)||74,60,95);camera.updateProjectionMatrix();renderer.toneMappingExposure=THREE.MathUtils.clamp(Number(settings.brightness)||1.05,.65,1.5)}
+applySettings();
+function openSettings(){
+ const s=settings;
+ document.getElementById('modalTitle').textContent='SETTINGS';
+ document.getElementById('modalText').innerHTML='';
+ const oldArea=document.querySelector('.modalbox .settings-grid');if(oldArea)oldArea.remove();const area=document.createElement('div');area.className='settings-grid';
+ area.innerHTML=`<div class="setting-row"><label for="qualitySetting">GRAPHICS QUALITY</label><select id="qualitySetting"><option value="low">Low · Best performance</option><option value="balanced">Balanced · Recommended</option><option value="high">High · Best visuals</option></select></div>
+ <div class="setting-row"><label for="sensitivitySetting">LOOK SENSITIVITY</label><output id="sensitivityValue"></output><input id="sensitivitySetting" type="range" min=".4" max="2" step=".1" value="${s.sensitivity}"></div>
+ <div class="setting-row"><label for="fovSetting">FIELD OF VIEW</label><output id="fovValue"></output><input id="fovSetting" type="range" min="60" max="95" step="1" value="${s.fov}"></div>
+ <div class="setting-row"><label for="brightnessSetting">BRIGHTNESS</label><output id="brightnessValue"></output><input id="brightnessSetting" type="range" min=".65" max="1.5" step=".05" value="${s.brightness}"></div>
+ <label class="setting-check"><input id="invertSetting" type="checkbox" ${s.invertY?'checked':''}> INVERT LOOK VERTICAL AXIS</label>
+ <p style="font-size:11px;color:#82969d;margin:0">Settings save on this device. Audio controls will appear when game audio is added.</p>`;
+ document.querySelector('.modalbox').insertBefore(area,document.getElementById('modalClose'));
+ const q=area.querySelector('#qualitySetting');q.value=s.quality;
+ const sens=area.querySelector('#sensitivitySetting'),fov=area.querySelector('#fovSetting'),bright=area.querySelector('#brightnessSetting');
+ const sv=area.querySelector('#sensitivityValue'),fv=area.querySelector('#fovValue'),bv=area.querySelector('#brightnessValue');
+ const update=()=>{sv.textContent=Number(sens.value).toFixed(1)+'×';fv.textContent=fov.value+'°';bv.textContent=Math.round(Number(bright.value)*100)+'%'};
+ [sens,fov,bright].forEach(el=>el.addEventListener('input',update));update();
+ q.onchange=()=>{settings.quality=q.value;applySettings()};
+ sens.oninput=()=>{settings.sensitivity=Number(sens.value);update()};
+ fov.oninput=()=>{settings.fov=Number(fov.value);applySettings();update()};
+ bright.oninput=()=>{settings.brightness=Number(bright.value);applySettings();update()};
+ area.querySelector('#invertSetting').onchange=e=>settings.invertY=e.target.checked;
+ document.getElementById('modalClose').textContent='Save & Close';
+ document.getElementById('modalClose').onclick=()=>{try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{};document.querySelector('.modalbox').removeChild(area);document.getElementById('modalClose').textContent='Close';document.getElementById('modalClose').onclick=()=>modal.style.display='none';modal.style.display='none'};
+ modal.style.display='flex';
+}
+document.getElementById('settings').onclick=openSettings;
+document.getElementById('credits').onclick=()=>showModal('CREDITS','BLACKOUT\nAn original game concept.\nPrototype implementation: BLACKOUT development team.\n\nContributor credits will be added when confirmed.');
+function pauseGame(){if(!started)return;document.exitPointerLock?.();started=false;hud.style.display='none';document.getElementById('mobile').style.display='none';modal.style.display='none';menu.style.display='flex';document.getElementById('resume').style.display='block';save()}document.getElementById('pause').onclick=pauseGame;
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started&&!matchMedia('(pointer:coarse)').matches)pauseGame()});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0022*settings.sensitivity;pitch+=(settings.invertY?1:-1)*e.movementY*.0022*settings.sensitivity;pitch=Math.max(-1.25,Math.min(1.25,pitch))}});
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'||e.code==='Enter')interact();if(e.code==='Escape'&&started)pauseGame()});
+addEventListener('keyup',e=>keys[e.code]=false);
+function interact(){if(!started)return;const origin=camera.position.clone(),dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),ray=new THREE.Raycaster(origin,dir,0,3.2);const hits=ray.intersectObjects(interactables,false);if(!hits.length)return;const obj=hits[0].object;
+ if(obj===photo||obj===frame){photoRead=true;state.objective=Math.max(state.objective,1);showModal('STAFF PHOTOGRAPH','A faded photograph of facility staff.\nEveryone is smiling for the camera.\n\nAt the far edge, a small dark shape appears behind the group. The image is too damaged to identify it.');updateObjective();save()}
+ else if(obj===terminal){if(!unlocked){unlocked=true;state.objective=2;terminalScreen.material.color.set(0x35d6b5);door.visible=false;showModal('SECURITY OVERRIDE','ACCESS GRANTED.\n\nThe bulkhead unlocks with a heavy mechanical sound. A checkpoint marker is active beyond it.');updateObjective();save()}else showModal('SECURITY TERMINAL','BULKHEAD OVERRIDE: COMPLETE.')}
+}
+document.getElementById('interact').onclick=interact;
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),scale=Math.min(1,46/(len||1));let nx=dx/46*scale,ny=dy/46*scale;const mag=Math.hypot(nx,ny);if(mag<.10){nx=0;ny=0}else{const eased=(mag-.10)/.90;const factor=Math.min(1,eased)/mag;nx*=factor;ny*=factor}move.x=nx;move.y=ny;knob.style.transform='translate('+move.x*38+'px,'+move.y*38+'px)'}function resetStick(){stickId=null;move={x:0,y:0};knob.style.transform=''}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+const lookzone=document.getElementById('lookzone');let lookId=null,lastX=0,lastY=0;lookzone.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;lookzone.setPointerCapture(lookId)});lookzone.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!started)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004*settings.sensitivity;pitch=Math.max(-1.2,Math.min(1.2,pitch+(settings.invertY?1:-1)*dy*.004*settings.sensitivity))});lookzone.addEventListener('pointerup',()=>lookId=null);lookzone.addEventListener('pointercancel',()=>lookId=null);
+document.getElementById('run').addEventListener('pointerdown',()=>running=true);['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('run').addEventListener(ev,()=>running=false));
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){camera.rotation.set(pitch,yaw,0,'YXZ');const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+move.y;const strafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+move.x;const inputLen=Math.hypot(forward,strafe);const moveScale=inputLen>1?1/inputLen:1;const speed=(keys.ShiftLeft||running?5.2:3.1)*dt;const f=forward*moveScale,r=strafe*moveScale;const dx=(Math.sin(yaw)*f+Math.cos(yaw)*r)*speed,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*r)*speed;camera.position.x=THREE.MathUtils.clamp(camera.position.x+dx,-4.1,4.1);camera.position.z=THREE.MathUtils.clamp(camera.position.z+dz,-31,11.5);
+ const ray=new THREE.Raycaster(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),0,3.2);hint.style.opacity=ray.intersectObjects(interactables,false).length?'1':'0';
+ if(unlocked&&!checkpointReached&&camera.position.z< -22){checkpointReached=true;state.objective=3;updateObjective();showModal('CHECKPOINT REACHED','You reached the next secured section.\n\nThis prototype segment is complete. Your progress has been saved.');save()}
+ if(performance.now()-lastSave>20000){save();lastSave=performance.now()}
+ }renderer.render(scene,camera)}
+animate();
+document.getElementById('loading').classList.add('ready');
+addEventListener('pagehide',()=>{if(started)save()});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);applySettings()});
+</script>
+</body>
+</html>
