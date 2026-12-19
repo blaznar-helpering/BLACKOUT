@@ -49,7 +49,7 @@ func _ready() -> void:
 		_build_environment()
 	# Present a visible, lit arrival area before any expensive map work.
 	_build_arrival_preview()
-	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 	if chapter >= 2:
