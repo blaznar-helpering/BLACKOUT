@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           for value in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
-            if [[ -z "\${!value}" ]]; then
+            if [[ -z "${!value}" ]]; then
               echo "::error::Missing GitHub Actions secret: $value. Configure the four permanent Android signing secrets before building updateable APKs."
               exit 1
             fi
