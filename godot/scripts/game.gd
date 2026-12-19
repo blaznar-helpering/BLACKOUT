@@ -479,8 +479,8 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	if int(inventory.get("security_keycard", 0)) <= 0:
 		_set_status_message("ACCESS DENIED — SECURITY KEYCARD REQUIRED")
 		return
-	if bool(SaveManager.current_save.get("world_flags", {}).get("chapter_1_complete", false)):
-		return
+	# Older demo saves may already have this flag without a chapter number update.
+	# Let those saves advance into Chapter 02 when the player reaches the exit again.
 	SaveManager.set_objective_state("reach_exit", true)
 	SaveManager.set_world_flag("chapter_1_complete", true)
 	SaveManager.set_checkpoint(2, "The Outside", "forest_entry", Vector3(0, 0, 0))
