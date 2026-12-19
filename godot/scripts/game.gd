@@ -19,7 +19,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_corridor()
 	_spawn_player()
-	mobile_controls = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+	mobile_controls = _is_mobile_device()
 	_build_hud()
 	SaveManager.apply_frame_limit()
 	if bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
@@ -33,6 +33,10 @@ func _process(delta: float) -> void:
 			autosave_elapsed = 0.0
 			if is_instance_valid(player):
 				SaveManager.save_player_position(player.global_position)
+
+func _is_mobile_device() -> bool:
+	var platform := OS.get_name()
+	return platform == "Android" or platform == "iOS" or DisplayServer.is_touchscreen_available()
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
