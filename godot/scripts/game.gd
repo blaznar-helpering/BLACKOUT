@@ -22,11 +22,11 @@ var sprint_button: Button
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
-	_build_environment()
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
 	if chapter >= 2:
 		_build_chapter_two_world()
 	else:
+		_build_environment()
 		_build_facility_map()
 		_build_spawn_console()
 		_build_spawn_rear_hub()
@@ -39,7 +39,7 @@ func _ready() -> void:
 	_build_hud()
 	_refresh_objective_hud()
 	SaveManager.apply_frame_limit()
-	if bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
+	if chapter == 1 and bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
 		_play_intro()
 
 func _process(delta: float) -> void:
