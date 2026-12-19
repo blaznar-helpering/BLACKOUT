@@ -297,11 +297,11 @@ func _enter_game_with_loading() -> void:
 	background.add_child(message)
 	await tree.process_frame
 	await tree.process_frame
+	tree.scene_changed.connect(overlay.queue_free, CONNECT_ONE_SHOT)
 	var err := tree.change_scene_to_file(GAME_SCENE)
 	if err != OK:
 		message.text = "Could not start world. Error: %d" % err
 		await tree.create_timer(4.0).timeout
 		overlay.queue_free()
 		return
-	await tree.scene_changed
-	overlay.queue_free()
+
