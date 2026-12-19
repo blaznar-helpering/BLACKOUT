@@ -237,7 +237,7 @@ func _play_intro() -> void:
 	overlay.add_child(caption)
 	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	caption.add_theme_font_size_override("font_size", 28)
-	caption.text = "BLACKOUT\\nTHE INCIDENT"
+	caption.text = "BLACKOUT\nTHE INCIDENT"
 	var tween := create_tween()
 	tween.tween_interval(1.8)
 	tween.tween_callback(func() -> void: caption.text = "MIDNIGHT  //  A routine trip home")
