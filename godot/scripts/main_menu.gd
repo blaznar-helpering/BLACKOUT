@@ -91,16 +91,7 @@ func _build_menu_hallway(viewport: SubViewport) -> void:
 	red_mat.albedo_color = Color(0.38, 0.018, 0.012)
 	red_mat.emission_enabled = true
 	red_mat.emission = Color(0.65, 0.012, 0.006)
-	func add_box(label: String, size: Vector3, pos: Vector3, mat: Material) -> void:
-		var instance := MeshInstance3D.new()
-		instance.name = label
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		instance.mesh = mesh
-		instance.position = pos
-		instance.material_override = mat
-		world.add_child(instance)
-	add_box("HallFloor", Vector3(9, 0.25, 44), Vector3(0, -0.2, -14), floor_mat)
+	_menu_box(world, "HallFloor", Vector3(9, 0.25, 44), Vector3(0, -0.2, -14), floor_mat)
 	add_box("HallCeiling", Vector3(9, 0.25, 44), Vector3(0, 4.8, -14), wall_mat)
 	add_box("HallLeftWall", Vector3(0.3, 5, 44), Vector3(-4.5, 2.3, -14), wall_mat)
 	add_box("HallRightWall", Vector3(0.3, 5, 44), Vector3(4.5, 2.3, -14), wall_mat)
@@ -287,3 +278,13 @@ func _build_credits() -> void:
 	credits.add_theme_font_size_override("font_size", 16)
 	content.add_child(credits)
 	_add_button("BACK", _build_main_menu)
+
+func _menu_box(world: Node3D, label: String, size: Vector3, pos: Vector3, mat: Material) -> void:
+	var instance := MeshInstance3D.new()
+	instance.name = label
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = mat
+	world.add_child(instance)
