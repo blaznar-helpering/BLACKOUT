@@ -78,23 +78,23 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), indicator)
 
 func _build_central_spine() -> void:
-	_box(self, "SpineFloor", Vector3(8.0, 0.3, 112.0), Vector3(0, -0.2, -11), floor_mat, true)
-	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 112.0), Vector3(0, 4.75, -11), dark_metal)
+	_box(self, "SpineFloor", Vector3(8.0, 0.3, 152.0), Vector3(0, -0.2, -21), floor_mat, true)
+	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 152.0), Vector3(0, 4.75, -21), dark_metal)
 	# Leave three wide openings on each side so the player can enter the room wings.
-	var wall_sections := [[41.0, 25.0], [23.0, 7.0], [1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0]]
+	var wall_sections := [[51.0, 25.0], [23.0, 7.0], [1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0], [-67.0, -77.0], [-83.0, -93.0]]
 	for section in wall_sections:
 		var middle: float = (float(section[0]) + float(section[1])) * 0.5
 		var length: float = absf(float(section[0]) - float(section[1]))
 		_box(self, "SpineLeftWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(-4, 2.3, middle), concrete, true)
 		_box(self, "SpineRightWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(4, 2.3, middle), concrete, true)
-	for i in range(18):
+	for i in range(24):
 		var z := -i * 4.0 - 2.0
 		_box(self, "SpineRibL_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(-3.78, 2.25, z), trim)
 		_box(self, "SpineRibR_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(3.78, 2.25, z), trim)
 		_box(self, "SpineCeilingPanel_%02d" % i, Vector3(2.2, 0.1, 1.4), Vector3(0, 4.57, z), dark_metal)
-		_box(self, "SpineLight_%02d" % i, Vector3(0.12, 0.06, 2.0), Vector3(0, 4.42, z), cyan)
-	_box(self, "SpineEndBulkhead", Vector3(3.6, 3.8, 0.4), Vector3(0, 1.8, -66.5), dark_metal)
-	_box(self, "SpineEndStatus", Vector3(2.4, 0.08, 0.08), Vector3(0, 3.25, -66.25), cyan)
+		_box(self, "SpineLight_%02d" % i, Vector3(0.12, 0.06, 2.0), Vector3(0, 4.42, z), indicator)
+	_box(self, "SpineEndBulkhead", Vector3(3.6, 3.8, 0.4), Vector3(0, 1.8, -96.5), dark_metal)
+	_box(self, "SpineEndStatus", Vector3(2.4, 0.08, 0.08), Vector3(0, 3.25, -96.25), indicator)
 
 func _build_side_wings() -> void:
 	# Three large functional spaces branch off each side of the main corridor.
@@ -108,7 +108,11 @@ func _build_side_wings() -> void:
 		[-9.5, 11.0, "WEST_INTAKE"],
 		[9.5, 11.0, "EAST_BRIEFING"],
 		[-9.5, 29.0, "WEST_EQUIPMENT"],
-		[9.5, 29.0, "EAST_MAINTENANCE"]
+		[9.5, 29.0, "EAST_MAINTENANCE"],
+		[-9.5, -67.0, "WEST_ARCHIVES"],
+		[9.5, -67.0, "EAST_POWER_PLANT"],
+		[-9.5, -85.0, "WEST_DECONTAMINATION"],
+		[9.5, -85.0, "EAST_SPECIMEN_STORAGE"]
 	]
 	for room in rooms:
 		_room_shell(float(room[0]), float(room[1]), str(room[2]))
@@ -118,7 +122,7 @@ func _build_room_furnishings() -> void:
 	_box(self, "SecurityDesk", Vector3(4.0, 0.95, 1.0), Vector3(-10.0, 0.45, -7.0), dark_metal)
 	_box(self, "SecurityDeskTop", Vector3(4.1, 0.1, 1.1), Vector3(-10.0, 0.98, -7.0), trim)
 	for i in range(3):
-		_box(self, "SecurityMonitor_%d" % i, Vector3(0.82, 0.58, 0.08), Vector3(-11.1 + i * 1.1, 1.65, -7.2), cyan)
+		_box(self, "SecurityMonitor_%d" % i, Vector3(0.82, 0.58, 0.08), Vector3(-11.1 + i * 1.1, 1.65, -7.2), indicator)
 	# Observation room: raised platform and a broad reinforced viewing panel.
 	_box(self, "ObservationPlatform", Vector3(5.8, 0.35, 2.6), Vector3(9.5, 0.0, -7.0), trim)
 	_box(self, "ObservationGlass", Vector3(7.8, 2.7, 0.12), Vector3(9.5, 2.45, -14.75), glass)
@@ -148,12 +152,12 @@ func _build_room_furnishings() -> void:
 	for i in range(3):
 		var x := 7.0 + i * 2.5
 		_box(self, "ContainmentPod_%d" % i, Vector3(1.45, 3.2, 1.3), Vector3(x, 1.6, -45.0), dark_metal)
-		_box(self, "ContainmentPodGlow_%d" % i, Vector3(0.9, 2.5, 0.08), Vector3(x, 1.7, -44.3), cyan)
+		_box(self, "ContainmentPodGlow_%d" % i, Vector3(0.9, 2.5, 0.08), Vector3(x, 1.7, -44.3), indicator)
 	# Rear spawn wing: intake reception, briefing bay, equipment storage and maintenance.
 	_box(self, "IntakeReceptionDesk", Vector3(3.8, 1.0, 1.1), Vector3(-9.5, 0.5, 11.0), dark_metal)
 	_box(self, "IntakeReceptionTop", Vector3(4.0, 0.12, 1.2), Vector3(-9.5, 1.06, 11.0), trim)
 	for i in range(3):
-		_box(self, "IntakeScreen_%d" % i, Vector3(0.72, 0.52, 0.08), Vector3(-10.6 + i * 1.1, 1.55, 10.5), cyan)
+		_box(self, "IntakeScreen_%d" % i, Vector3(0.72, 0.52, 0.08), Vector3(-10.6 + i * 1.1, 1.55, 10.5), indicator)
 	for i in range(3):
 		_box(self, "BriefingSeat_%d" % i, Vector3(1.35, 0.65, 1.2), Vector3(7.0 + i * 2.4, 0.35, 10.0), dark_metal)
 	_box(self, "BriefingTable", Vector3(5.8, 0.18, 2.0), Vector3(9.5, 0.85, 12.5), trim)
@@ -168,17 +172,17 @@ func _build_room_furnishings() -> void:
 	for i in range(4):
 		_box(self, "RearPipe_%d" % i, Vector3(0.18, 0.18, 34.0), Vector3(-2.7 + i * 1.8, 4.35, 22.0), trim)
 	_box(self, "SpawnDirectionSign", Vector3(0.08, 0.5, 2.4), Vector3(0.0, 3.5, 3.8), dark_metal)
-	_box(self, "SpawnDirectionGlow", Vector3(0.04, 0.05, 1.5), Vector3(0.0, 3.5, 3.72), cyan)
+	_box(self, "SpawnDirectionGlow", Vector3(0.04, 0.05, 1.5), Vector3(0.0, 3.5, 3.72), indicator)
 
 	# Small floor-level cable channels and repeated wall warning panels.
 	for i in range(12):
 		var z := -i * 5.0 - 2.5
 		_box(self, "LeftCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(-3.65, 0.05, z), dark_metal)
 		_box(self, "RightCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(3.65, 0.05, z), dark_metal)
-		_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), cyan)
+		_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
 
 func _build_lighting() -> void:
-	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0]
+	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0, -67.0, -77.0, -87.0, -94.0]
 	var count := 2 if preset == "Battery Saver" else (6 if preset == "Ultra" else (4 if preset == "High" else 3))
 	for i in range(count):
 		var lamp := OmniLight3D.new()
@@ -188,6 +192,19 @@ func _build_lighting() -> void:
 		lamp.omni_range = 9.0
 		lamp.shadow_enabled = false
 		add_child(lamp)
+	# The new deep wing has its own low amber work lights.
+	var archive_light := OmniLight3D.new()
+	archive_light.position = Vector3(-9.5, 3.8, -67.0)
+	archive_light.light_color = Color(0.72, 0.48, 0.25)
+	archive_light.light_energy = 0.38 * brightness
+	archive_light.omni_range = 8.0
+	add_child(archive_light)
+	var power_light := OmniLight3D.new()
+	power_light.position = Vector3(9.5, 3.8, -85.0)
+	power_light.light_color = Color(0.78, 0.57, 0.32)
+	power_light.light_energy = 0.46 * brightness
+	power_light.omni_range = 8.0
+	add_child(power_light)
 	# A warmer light in the medical wing makes rooms visually distinct.
 	var medical_light := OmniLight3D.new()
 	medical_light.position = Vector3(-9.5, 3.8, -27.0)
