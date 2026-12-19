@@ -109,12 +109,14 @@ func _start_new_game() -> void:
 		confirmation.dialog_text = "Start a new campaign and replace the existing local save?"
 		confirmation.confirmed.connect(func() -> void:
 			SaveManager.new_game()
+			SaveManager.set_world_flag("play_intro", true)
 			get_tree().change_scene_to_file(GAME_SCENE)
 		)
 		add_child(confirmation)
 		confirmation.popup_centered()
 		return
 	SaveManager.new_game()
+	SaveManager.set_world_flag("play_intro", true)
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 func _continue_game() -> void:
