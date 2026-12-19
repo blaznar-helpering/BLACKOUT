@@ -1,0 +1,59 @@
+extends CharacterBody3D
+
+@export var walk_speed := 4.2
+@export var gravity := 18.0
+@onready var camera: Camera3D = $Camera3D
+var look_sensitivity := 1.0
+var pitch := 0.0
+
+func _ready() -> void:
+	_ensure_input_actions()
+	look_sensitivity = float(SaveManager.get_setting("look_sensitivity", 1.0))
+	camera.fov = float(SaveManager.get_setting("fov", 78.0))
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _ensure_input_actions() -> void:
+	_add_key_action("move_forward", KEY_W)
+	_add_key_action("move_back", KEY_S)
+	_add_key_action("move_left", KEY_A)
+	_add_key_action("move_right", KEY_D)
+	_add_key_action("move_forward", KEY_UP)
+	_add_key_action("move_back", KEY_DOWN)
+	_add_key_action("move_left", KEY_LEFT)
+	_add_key_action("move_right", KEY_RIGHT)
+
+func _add_key_action(action_name: String, key_code: Key) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	var event := InputEventKey.new()
+	event.physical_keycode = key_code
+	if not InputMap.action_get_events(action_name).any(func(existing: InputEvent) -> bool:
+		return existing is InputEventKey and existing.physical_keycode == key_code
+	):
+		InputMap.action_add_event(action_name, event)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		var invert := -1.0 if bool(SaveManager.get_setting("invert_look", false)) else 1.0
+		rotate_y(-event.relative.x * 0.0025 * look_sensitivity)
+		pitch = clampf(pitch - event.relative.y * 0.0025 * look_sensitivity * invert, -1.45, 1.45)
+		camera.rotation.x = pitch
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = 0.0
+	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := (global_transform.basis * Vector3(input_vector.x, 0, input_vector.y)).normalized()
+	if direction.length() > 0.01:
+		velocity.x = direction.x * walk_speed
+		velocity.z = direction.z * walk_speed
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, walk_speed * 5.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, walk_speed * 5.0 * delta)
+	move_and_slide()
