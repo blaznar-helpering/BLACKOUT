@@ -35,8 +35,9 @@ func _process(delta: float) -> void:
 				SaveManager.save_player_position(player.global_position)
 
 func _is_mobile_device() -> bool:
-	var platform := OS.get_name()
-	return platform == "Android" or platform == "iOS" or DisplayServer.is_touchscreen_available()
+	var platform := OS.get_name().to_lower()
+	var display := DisplayServer.get_name().to_lower()
+	return platform == "android" or platform == "ios" or display == "android" or display == "ios" or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -141,7 +142,10 @@ func _build_hud() -> void:
 	panel.add_theme_stylebox_override("panel", style)
 	layer.add_child(panel)
 	hud_label = Label.new()
-	hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nWASD / ARROWS: MOVE     ESC: PAUSE"
+	if mobile_controls:
+		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
+	else:
+		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nWASD / ARROWS: MOVE     ESC: PAUSE"
 	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
 	panel.add_child(hud_label)
 
