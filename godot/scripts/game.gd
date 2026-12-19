@@ -106,7 +106,7 @@ func _build_facility_map() -> void:
 func _build_spawn_console() -> void:
 	var console := StaticBody3D.new()
 	console.name = "SpawnWelcomeConsole"
-	console.position = Vector3(0.0, 1.25, 6.1)
+	console.position = Vector3(0.0, 1.25, -3.2)
 	console.add_to_group("interactable")
 	console.set_meta("interaction_text", "INTAKE TERMINAL — FACILITY ORIENTATION")
 	var shape_node := CollisionShape3D.new()
@@ -119,11 +119,11 @@ func _build_spawn_console() -> void:
 	var screen_mesh := BoxMesh.new()
 	screen_mesh.size = Vector3(1.65, 1.55, 0.08)
 	screen.mesh = screen_mesh
-	screen.position = Vector3(0.0, 1.35, 5.78)
+	screen.position = Vector3(0.0, 1.35, -2.88)
 	screen.material_override = _material(Color(0.02, 0.18, 0.21), 0.35, 0.25, Color(0.02, 0.42, 0.5))
 	add_child(screen)
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0.0, 2.0, 5.3)
+	lamp.position = Vector3(0.0, 2.0, -2.4)
 	lamp.light_color = Color(0.08, 0.72, 0.8)
 	lamp.light_energy = 0.55
 	lamp.omni_range = 4.0
@@ -479,6 +479,9 @@ func _play_intro() -> void:
 	tween.tween_property(fade, "color:a", 1.0, 0.65)
 	tween.tween_callback(func() -> void:
 		cutscene_camera.current = false
+		var player_camera := player.get_node_or_null("Camera3D") as Camera3D
+		if is_instance_valid(player_camera):
+			player_camera.current = true
 		cutscene_camera.queue_free()
 		overlay_layer.queue_free()
 		player.set_physics_process(true)
