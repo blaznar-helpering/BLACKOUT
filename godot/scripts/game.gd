@@ -5,13 +5,25 @@ var player: CharacterBody3D
 var hud_label: Label
 var pause_layer: Control
 var paused := false
+var autosave_elapsed := 0.0
 
 func _ready() -> void:
+	if SaveManager.current_save.is_empty():
+		SaveManager.load_game()
 	_build_environment()
 	_build_corridor()
 	_spawn_player()
 	_build_hud()
 	SaveManager.apply_frame_limit()
+
+func _process(delta: float) -> void:
+	if not paused:
+		SaveManager.add_play_time(delta)
+		autosave_elapsed += delta
+		if autosave_elapsed >= 20.0:
+			autosave_elapsed = 0.0
+			if is_instance_valid(player):
+				SaveManager.save_player_position(player.global_position)
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -28,7 +40,7 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -25, 0)
 	sun.light_energy = 0.18
-	sun.shadow_enabled = false
+	sun.shadow_enabled = SaveManager.get_graphics_preset() == "Ultra"
 	add_child(sun)
 
 func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
@@ -81,8 +93,8 @@ func _build_corridor() -> void:
 	_add_box(self, "BulkheadStatus", Vector3(2.3, 0.08, 0.08), Vector3(0, 3.2, -57.78), cyan)
 
 	var preset := SaveManager.get_graphics_preset()
-	var light_positions: Array[float] = [-8.0, -20.0, -32.0, -44.0]
-	var light_count := 2 if preset == "Battery Saver" else (4 if preset == "High" else 3)
+	var light_positions: Array[float] = [-8.0, -16.0, -24.0, -32.0, -40.0, -48.0]
+	var light_count := 2 if preset == "Battery Saver" else (6 if preset == "Ultra" else (4 if preset == "High" else 3))
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
 	for index in range(light_count):
 		var z: float = light_positions[index]
@@ -219,5 +231,5 @@ func _return_to_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(player):
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and is_instance_valid(player):
 		SaveManager.save_player_position(player.global_position)
