@@ -33,23 +33,25 @@ func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	# Establish the camera and HUD before constructing the expensive procedural map.
+	# This also leaves a visible diagnostic if world construction fails.
+	_spawn_player()
+	mobile_controls = _is_mobile_device()
+	_build_hud()
+	_refresh_objective_hud()
+	_set_status_message("BUILDING WORLD...")
 	if chapter >= 2:
 		_build_chapter_two_world()
+		_build_chapter_two_objectives()
+		_build_survival_supplies()
+		_restore_structures()
 	else:
 		_build_environment()
 		_build_facility_map()
 		_build_spawn_console()
 		_build_spawn_rear_hub()
-	_spawn_player()
-	if chapter >= 2:
-		_build_chapter_two_objectives()
-		_build_survival_supplies()
-		_restore_structures()
-	else:
 		_build_chapter_objectives()
-	mobile_controls = _is_mobile_device()
-	_build_hud()
-	_refresh_objective_hud()
+	_set_status_message("WORLD READY")
 	SaveManager.apply_frame_limit()
 	# Enter gameplay directly on Android; avoid a black cinematic overlay.
 	if chapter == 1 and bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
