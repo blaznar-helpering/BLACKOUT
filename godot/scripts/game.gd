@@ -133,19 +133,14 @@ func _build_hud() -> void:
 	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
 	panel.add_child(hud_label)
 
-	var controls := GridContainer.new()
-	controls.columns = 3
-	controls.position = Vector2(22, -190)
-	controls.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	controls.add_theme_constant_override("h_separation", 6)
-	controls.add_theme_constant_override("v_separation", 6)
-	layer.add_child(controls)
-	_add_touch_move_button(controls, "", "")
-	_add_touch_move_button(controls, "▲", "move_forward")
-	_add_touch_move_button(controls, "", "")
-	_add_touch_move_button(controls, "◀", "move_left")
-	_add_touch_move_button(controls, "▼", "move_back")
-	_add_touch_move_button(controls, "▶", "move_right")
+	var joystick := preload("res://scripts/touch_joystick.gd").new()
+	joystick.anchor_top = 1.0
+	joystick.anchor_bottom = 1.0
+	joystick.offset_left = 24
+	joystick.offset_right = 180
+	joystick.offset_top = -180
+	joystick.offset_bottom = -24
+	layer.add_child(joystick)
 
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
@@ -158,19 +153,6 @@ func _build_hud() -> void:
 	pause_button.offset_bottom = 70
 	pause_button.pressed.connect(_open_pause_menu)
 	layer.add_child(pause_button)
-
-func _add_touch_move_button(parent: GridContainer, label_text: String, action_name: String) -> void:
-	var button := Button.new()
-	button.text = label_text
-	button.custom_minimum_size = Vector2(58, 54)
-	button.focus_mode = Control.FOCUS_NONE
-	button.modulate = Color(1, 1, 1, 0.78)
-	if action_name.is_empty():
-		button.disabled = true
-	else:
-		button.button_down.connect(func() -> void: Input.action_press(action_name))
-		button.button_up.connect(func() -> void: Input.action_release(action_name))
-	parent.add_child(button)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
