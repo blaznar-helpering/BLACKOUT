@@ -48,8 +48,11 @@ func _add_key_action(action_name: String, key_code: Key) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and look_touch_id == -1:
-			# Lock look to the finger that initially touches the right half.
-			if event.position.x >= get_viewport().get_visible_rect().size.x * 0.5:
+			var viewport_rect := get_viewport().get_visible_rect()
+			var right_edge := viewport_rect.position.x + viewport_rect.size.x
+			var midpoint := viewport_rect.position.x + viewport_rect.size.x * 0.5
+			# UI buttons must never be mistaken for camera-look gestures.
+			if event.position.x >= midpoint and event.position.x <= right_edge and not _touch_is_over_ui(event.position):
 				look_touch_id = event.index
 		elif not event.pressed and event.index == look_touch_id:
 			look_touch_id = -1
@@ -58,6 +61,16 @@ func _input(event: InputEvent) -> void:
 		rotate_y(-event.relative.x * 0.004 * look_sensitivity)
 		pitch = clampf(pitch - event.relative.y * 0.004 * look_sensitivity * invert, -1.45, 1.45)
 		camera.rotation.x = pitch
+
+func _touch_is_over_ui(screen_position: Vector2) -> bool:
+	for node in get_tree().get_nodes_in_group("touch_ui"):
+		var control := node as Control
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var local_position := control.get_global_transform_with_canvas().affine_inverse() * screen_position
+		if Rect2(Vector2.ZERO, control.size).has_point(local_position):
+			return true
+	return false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
