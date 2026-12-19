@@ -58,17 +58,8 @@ jobs:
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
 
-      - name: Require permanent BLACKOUT signing key
-        shell: bash
-        run: |
-          for value in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!value}" ]]; then
-              echo "::error::Missing GitHub Actions secret: $value. Configure the four permanent Android signing secrets before building updateable APKs."
-              exit 1
-            fi
-          done
-
-      - name: Configure Godot Android paths and permanent signing
+      - name: Configure optional permanent signing key
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_PASSWORD != '' }}
         run: |
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/blackout-release.jks"
@@ -93,7 +84,7 @@ jobs:
               "version/name": "0.1." + os.environ["GITHUB_RUN_NUMBER"],
           }
           for key, value in values.items():
-              escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+              escaped = value.replace("\\\\", "\\\\\\\\").replace('"', '\\"')
               new_value = key + "=" + escaped if key == "version/code" else key + '="' + escaped + '"'
               text, count = re.subn(r"(?m)^" + re.escape(key) + r"=.*$", lambda _: new_value, text, count=1)
               if count != 1:
@@ -101,12 +92,25 @@ jobs:
           path.write_text(text)
           PY
 
+      - name: Mark signing mode
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "BLACKOUT_SIGNING_MODE=release" >> "$GITHUB_ENV"
+          else
+            echo "BLACKOUT_SIGNING_MODE=debug" >> "$GITHUB_ENV"
+            echo "::notice::No permanent signing secrets configured. Building a debug APK; reinstalling may be required between builds."
+          fi
+
       - name: Import and validate Godot project
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
 
       - name: Export native Godot tester APK
         run: |
-          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-release "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
+          if [[ "$BLACKOUT_SIGNING_MODE" == "release" ]]; then
+            ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-release "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
+          else
+            ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-debug "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
+          fi
           test -s "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
           file "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
 
