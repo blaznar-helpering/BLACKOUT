@@ -77,10 +77,10 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), cyan)
 
 func _build_central_spine() -> void:
-	_box(self, "SpineFloor", Vector3(8.0, 0.3, 72.0), Vector3(0, -0.2, -31), floor_mat, true)
-	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 72.0), Vector3(0, 4.75, -31), dark_metal)
+	_box(self, "SpineFloor", Vector3(8.0, 0.3, 112.0), Vector3(0, -0.2, -11), floor_mat, true)
+	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 112.0), Vector3(0, 4.75, -11), dark_metal)
 	# Leave three wide openings on each side so the player can enter the room wings.
-	var wall_sections := [[1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0]]
+	var wall_sections := [[41.0, 25.0], [23.0, 7.0], [1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0]]
 	for section in wall_sections:
 		var middle: float = (float(section[0]) + float(section[1])) * 0.5
 		var length: float = absf(float(section[0]) - float(section[1]))
@@ -103,7 +103,11 @@ func _build_side_wings() -> void:
 		[-9.5, -27.0, "WEST_MEDICAL"],
 		[9.5, -27.0, "EAST_LAB"],
 		[-9.5, -45.0, "WEST_STORAGE"],
-		[9.5, -45.0, "EAST_CONTAINMENT"]
+		[9.5, -45.0, "EAST_CONTAINMENT"],
+		[-9.5, 11.0, "WEST_INTAKE"],
+		[9.5, 11.0, "EAST_BRIEFING"],
+		[-9.5, 29.0, "WEST_EQUIPMENT"],
+		[9.5, 29.0, "EAST_MAINTENANCE"]
 	]
 	for room in rooms:
 		_room_shell(float(room[0]), float(room[1]), str(room[2]))
@@ -144,6 +148,27 @@ func _build_room_furnishings() -> void:
 		var x := 7.0 + i * 2.5
 		_box(self, "ContainmentPod_%d" % i, Vector3(1.45, 3.2, 1.3), Vector3(x, 1.6, -45.0), dark_metal)
 		_box(self, "ContainmentPodGlow_%d" % i, Vector3(0.9, 2.5, 0.08), Vector3(x, 1.7, -44.3), cyan)
+	# Rear spawn wing: intake reception, briefing bay, equipment storage and maintenance.
+	_box(self, "IntakeReceptionDesk", Vector3(3.8, 1.0, 1.1), Vector3(-9.5, 0.5, 11.0), dark_metal)
+	_box(self, "IntakeReceptionTop", Vector3(4.0, 0.12, 1.2), Vector3(-9.5, 1.06, 11.0), trim)
+	for i in range(3):
+		_box(self, "IntakeScreen_%d" % i, Vector3(0.72, 0.52, 0.08), Vector3(-10.6 + i * 1.1, 1.55, 10.5), cyan)
+	for i in range(3):
+		_box(self, "BriefingSeat_%d" % i, Vector3(1.35, 0.65, 1.2), Vector3(7.0 + i * 2.4, 0.35, 10.0), dark_metal)
+	_box(self, "BriefingTable", Vector3(5.8, 0.18, 2.0), Vector3(9.5, 0.85, 12.5), trim)
+	_box(self, "BriefingDisplay", Vector3(5.2, 2.5, 0.12), Vector3(9.5, 2.55, 16.65), glass)
+	for row in range(2):
+		for i in range(3):
+			var x := -12.0 + i * 2.4
+			var z := 27.0 + row * 3.0
+			_box(self, "RearStorageRack_%d_%d" % [row, i], Vector3(1.7, 2.5, 0.65), Vector3(x, 1.25, z), dark_metal)
+			for level in range(3):
+				_box(self, "RearStorageCrate_%d_%d_%d" % [row, i, level], Vector3(0.58, 0.52, 0.58), Vector3(x, 0.4 + level * 0.62, z - 0.4), concrete)
+	for i in range(4):
+		_box(self, "RearPipe_%d" % i, Vector3(0.18, 0.18, 34.0), Vector3(-2.7 + i * 1.8, 4.35, 22.0), trim)
+	_box(self, "SpawnDirectionSign", Vector3(0.08, 0.5, 2.4), Vector3(0.0, 3.5, 3.8), dark_metal)
+	_box(self, "SpawnDirectionGlow", Vector3(0.04, 0.05, 1.5), Vector3(0.0, 3.5, 3.72), cyan)
+
 	# Small floor-level cable channels and repeated wall warning panels.
 	for i in range(12):
 		var z := -i * 5.0 - 2.5
