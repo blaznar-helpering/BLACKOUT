@@ -14,6 +14,9 @@ func _clear_screen() -> void:
 
 func _make_screen(title_text: String) -> VBoxContainer:
 	_clear_screen()
+	var screen_size := get_viewport_rect().size
+	var compact_layout := screen_size.x < 700.0
+	var menu_width := minf(360.0, screen_size.x * (0.48 if compact_layout else 0.30))
 	var viewport_container := SubViewportContainer.new()
 	viewport_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	viewport_container.stretch = true
@@ -33,10 +36,10 @@ func _make_screen(title_text: String) -> VBoxContainer:
 
 	var title := Label.new()
 	title.text = title_text
-	title.position = Vector2(620, 48)
-	title.size = Vector2(610, 92)
+	title.position = Vector2(maxf(menu_width + 20.0, screen_size.x - 610.0), 36)
+	title.size = Vector2(maxf(180.0, screen_size.x - title.position.x - 24.0), 76)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_font_size_override("font_size", 48 if compact_layout else 64)
 	title.add_theme_color_override("font_color", Color(0.88, 0.94, 0.94))
 	title.add_theme_color_override("font_shadow_color", Color(0.65, 0.015, 0.01))
 	title.add_theme_constant_override("shadow_offset_x", 3)
@@ -44,23 +47,23 @@ func _make_screen(title_text: String) -> VBoxContainer:
 	add_child(title)
 	var subtitle := Label.new()
 	subtitle.text = "SURVIVE  •  EXPLORE  •  ESCAPE"
-	subtitle.position = Vector2(700, 138)
-	subtitle.size = Vector2(530, 32)
+	subtitle.position = Vector2(maxf(menu_width + 12.0, screen_size.x - 530.0), 112)
+	subtitle.size = Vector2(maxf(170.0, screen_size.x - subtitle.position.x - 24.0), 30)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", Color(0.8, 0.18, 0.13))
 	add_child(subtitle)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(28, 150)
-	panel.size = Vector2(360, 470)
-	panel.custom_minimum_size = Vector2(360, 470)
+	panel.position = Vector2(14, 150 if not compact_layout else 128)
+	panel.size = Vector2(menu_width, minf(470.0, screen_size.y - 150.0))
+	panel.custom_minimum_size = Vector2(menu_width, minf(470.0, screen_size.y - 150.0))
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.008, 0.014, 0.02, 0.82)
 	panel_style.border_color = Color(0.55, 0.035, 0.025, 0.85)
 	panel_style.border_width_right = 2
-	panel_style.content_margin_left = 22
-	panel_style.content_margin_right = 22
+	panel_style.content_margin_left = 12 if compact_layout else 22
+	panel_style.content_margin_right = 12 if compact_layout else 22
 	panel_style.content_margin_top = 22
 	panel_style.content_margin_bottom = 22
 	panel.add_theme_stylebox_override("panel", panel_style)
