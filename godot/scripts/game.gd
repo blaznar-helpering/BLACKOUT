@@ -134,17 +134,18 @@ func _build_hud() -> void:
 	panel.add_child(hud_label)
 
 	var joystick := preload("res://scripts/touch_joystick.gd").new()
+	layer.add_child(joystick)
 	joystick.anchor_top = 1.0
 	joystick.anchor_bottom = 1.0
 	joystick.offset_left = 24
 	joystick.offset_right = 180
 	joystick.offset_top = -180
 	joystick.offset_bottom = -24
-	layer.add_child(joystick)
 
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.custom_minimum_size = Vector2(58, 52)
+	layer.add_child(pause_button)
 	pause_button.anchor_left = 1.0
 	pause_button.anchor_right = 1.0
 	pause_button.offset_left = -76
@@ -152,7 +153,6 @@ func _build_hud() -> void:
 	pause_button.offset_top = 18
 	pause_button.offset_bottom = 70
 	pause_button.pressed.connect(_open_pause_menu)
-	layer.add_child(pause_button)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
