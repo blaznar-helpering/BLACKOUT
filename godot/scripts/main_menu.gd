@@ -14,51 +14,123 @@ func _clear_screen() -> void:
 
 func _make_screen(title_text: String) -> VBoxContainer:
 	_clear_screen()
-	var background := ColorRect.new()
-	background.color = Color(0.012, 0.018, 0.026, 1)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	var viewport_container := SubViewportContainer.new()
+	viewport_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	viewport_container.stretch = true
+	viewport_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(viewport_container)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport_container.add_child(viewport)
+	_build_menu_hallway(viewport)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(440.0, get_viewport_rect().size.x - 32.0), 0)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.038, 0.052, 0.96)
-	panel_style.border_color = Color(0.08, 0.72, 0.78, 0.55)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
-	panel_style.content_margin_left = 28
-	panel_style.content_margin_right = 28
-	panel_style.content_margin_top = 24
-	panel_style.content_margin_bottom = 24
-	panel.add_theme_stylebox_override("panel", panel_style)
-	center.add_child(panel)
-
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 14)
-	panel.add_child(stack)
+	var shade := ColorRect.new()
+	shade.color = Color(0.005, 0.008, 0.012, 0.28)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 
 	var title := Label.new()
 	title.text = title_text
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(0.82, 0.97, 0.98))
-	stack.add_child(title)
-
+	title.position = Vector2(620, 48)
+	title.size = Vector2(610, 92)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_color_override("font_color", Color(0.88, 0.94, 0.94))
+	title.add_theme_color_override("font_shadow_color", Color(0.65, 0.015, 0.01))
+	title.add_theme_constant_override("shadow_offset_x", 3)
+	title.add_theme_constant_override("shadow_offset_y", 3)
+	add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "RESEARCH FACILITY  //  INTERNAL ACCESS"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 10)
-	subtitle.add_theme_color_override("font_color", Color(0.27, 0.72, 0.75))
-	stack.add_child(subtitle)
+	subtitle.text = "SURVIVE  •  EXPLORE  •  ESCAPE"
+	subtitle.position = Vector2(700, 138)
+	subtitle.size = Vector2(530, 32)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	subtitle.add_theme_font_size_override("font_size", 16)
+	subtitle.add_theme_color_override("font_color", Color(0.8, 0.18, 0.13))
+	add_child(subtitle)
 
-	var line := HSeparator.new()
-	stack.add_child(line)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(28, 150)
+	panel.size = Vector2(360, 470)
+	panel.custom_minimum_size = Vector2(360, 470)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.008, 0.014, 0.02, 0.82)
+	panel_style.border_color = Color(0.55, 0.035, 0.025, 0.85)
+	panel_style.border_width_right = 2
+	panel_style.content_margin_left = 22
+	panel_style.content_margin_right = 22
+	panel_style.content_margin_top = 22
+	panel_style.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 13)
+	panel.add_child(stack)
 	content = stack
 	return stack
+
+func _build_menu_hallway(viewport: SubViewport) -> void:
+	var world := Node3D.new()
+	world.name = "MenuHallway"
+	viewport.add_child(world)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 2.1, 7.0)
+	camera.fov = 76.0
+	camera.current = true
+	world.add_child(camera)
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.045, 0.055, 0.06)
+	floor_mat.metallic = 0.55
+	floor_mat.roughness = 0.28
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.035, 0.045, 0.052)
+	wall_mat.roughness = 0.82
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.38, 0.018, 0.012)
+	red_mat.emission_enabled = true
+	red_mat.emission = Color(0.65, 0.012, 0.006)
+	func add_box(label: String, size: Vector3, pos: Vector3, mat: Material) -> void:
+		var instance := MeshInstance3D.new()
+		instance.name = label
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		instance.mesh = mesh
+		instance.position = pos
+		instance.material_override = mat
+		world.add_child(instance)
+	add_box("HallFloor", Vector3(9, 0.25, 44), Vector3(0, -0.2, -14), floor_mat)
+	add_box("HallCeiling", Vector3(9, 0.25, 44), Vector3(0, 4.8, -14), wall_mat)
+	add_box("HallLeftWall", Vector3(0.3, 5, 44), Vector3(-4.5, 2.3, -14), wall_mat)
+	add_box("HallRightWall", Vector3(0.3, 5, 44), Vector3(4.5, 2.3, -14), wall_mat)
+	for i in range(9):
+		var z := 5.0 - float(i) * 4.8
+		add_box("CeilingRib_%d" % i, Vector3(8.8, 0.12, 0.22), Vector3(0, 4.58, z), wall_mat)
+		add_box("RedStrip_%d" % i, Vector3(0.08, 0.045, 2.4), Vector3(-4.25, 3.7, z), red_mat)
+		add_box("FloorGuide_%d" % i, Vector3(0.08, 0.035, 2.0), Vector3(4.25, 0.0, z), red_mat)
+	var king := Node3D.new()
+	king.set_script(load("res://scripts/king_monster.gd"))
+	king.position = Vector3(0, 0, -27)
+	king.scale = Vector3.ONE * 0.82
+	king.rotation.y = PI
+	world.add_child(king)
+	var red_light := OmniLight3D.new()
+	red_light.position = Vector3(0, 3.5, -24)
+	red_light.light_color = Color(0.7, 0.018, 0.008)
+	red_light.light_energy = 0.8
+	red_light.omni_range = 11
+	red_light.shadow_enabled = false
+	world.add_child(red_light)
+	var ambient := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.006, 0.009, 0.014)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.22, 0.25, 0.28)
+	env.ambient_light_energy = 0.55
+	ambient.environment = env
+	world.add_child(ambient)
 
 func _add_button(label_text: String, callback: Callable, disabled := false) -> Button:
 	var button := Button.new()
