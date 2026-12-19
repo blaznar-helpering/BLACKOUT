@@ -504,20 +504,55 @@ func _build_grocery_intro_set() -> Node3D:
 		light.light_energy = 1.25
 		light.omni_range = 12.0
 		grocery.add_child(light)
+	# Small exterior road and parked car for the opening drive-away shots.
+	var road_mat := _material(Color(0.035, 0.042, 0.045), 0.0, 0.98)
+	var car_mat := _material(Color(0.025, 0.045, 0.052), 0.62, 0.28)
+	var glass_mat := _material(Color(0.018, 0.065, 0.075), 0.45, 0.18, Color(0.005, 0.025, 0.03))
+	_add_box(grocery, "StoreFrontApron", Vector3(22, 0.18, 16), Vector3(0, -0.22, 17), road_mat)
+	_add_box(grocery, "ParkedCarBody", Vector3(2.25, 0.72, 4.6), Vector3(0, 0.62, 18), car_mat)
+	_add_box(grocery, "ParkedCarCabin", Vector3(1.72, 0.78, 2.15), Vector3(0, 1.28, 17.75), glass_mat)
+	for wheel_x in [-1.12, 1.12]:
+		for wheel_z in [16.55, 19.45]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.38
+			wheel_mesh.bottom_radius = 0.38
+			wheel_mesh.height = 0.22
+			wheel.mesh = wheel_mesh
+			wheel.position = Vector3(wheel_x, 0.38, wheel_z)
+			wheel.rotation_degrees.z = 90.0
+			wheel.material_override = _material(Color(0.012, 0.014, 0.016), 0.0, 0.95)
+			grocery.add_child(wheel)
+	for headlight_x in [-0.72, 0.72]:
+		var headlight := OmniLight3D.new()
+		headlight.position = Vector3(headlight_x, 0.78, 20.25)
+		headlight.light_color = Color(0.72, 0.82, 0.9)
+		headlight.light_energy = 0.7
+		headlight.omni_range = 8.0
+		grocery.add_child(headlight)
+	for lamp_x in [-10.0, 10.0]:
+		var street_lamp := OmniLight3D.new()
+		street_lamp.position = Vector3(lamp_x, 4.2, 17.0)
+		street_lamp.light_color = Color(0.72, 0.78, 0.72)
+		street_lamp.light_energy = 0.5
+		street_lamp.omni_range = 10.0
+		grocery.add_child(street_lamp)
 	return grocery
 
 func _play_intro() -> void:
+	# Keep the player locked until the full opening sequence hands control back.
 	player.set_physics_process(false)
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
 	var grocery := _build_grocery_intro_set()
 	var cutscene_camera := Camera3D.new()
 	cutscene_camera.name = "IntroCinematicCamera"
-	cutscene_camera.fov = 72.0
-	cutscene_camera.position = Vector3(0.0, 2.65, 115.5)
+	cutscene_camera.fov = 68.0
+	cutscene_camera.position = Vector3(0.0, 2.6, 128.0)
 	add_child(cutscene_camera)
-	cutscene_camera.look_at(Vector3(0.0, 1.5, 100.0), Vector3.UP)
+	cutscene_camera.look_at(Vector3(0.0, 1.0, 118.0), Vector3.UP)
 	cutscene_camera.current = true
+
 	var overlay_layer := CanvasLayer.new()
 	overlay_layer.layer = 10
 	add_child(overlay_layer)
@@ -532,29 +567,66 @@ func _play_intro() -> void:
 	caption.add_theme_color_override("font_color", Color(0.72, 0.93, 0.94))
 	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay_layer.add_child(caption)
+
 	var tween := create_tween()
-	tween.tween_property(fade, "color:a", 0.0, 1.0)
+	tween.tween_property(fade, "color:a", 0.0, 1.4)
 	tween.tween_callback(func() -> void: caption.text = "11:47 PM  //  LAST-MINUTE GROCERIES")
-	tween.tween_interval(1.4)
-	tween.tween_property(cutscene_camera, "position", Vector3(0.0, 2.25, 108.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func() -> void: caption.text = "SOMETHING IS WRONG...")
-	tween.tween_interval(1.0)
-	tween.tween_property(fade, "color:a", 1.0, 0.8)
+	tween.tween_interval(3.0)
+
+	# Slow establishing move toward the store entrance.
+	tween.tween_property(cutscene_camera, "position", Vector3(0.0, 2.3, 121.5), 5.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
+		caption.text = "THE STORE IS ALMOST EMPTY."
+		cutscene_camera.look_at(Vector3(-4.8, 1.5, 99.0), Vector3.UP)
+	)
+	tween.tween_property(cutscene_camera, "position", Vector3(-4.8, 2.2, 108.0), 4.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		caption.text = ""
+		cutscene_camera.look_at(Vector3(5.8, 1.0, 107.8), Vector3.UP)
+	)
+	tween.tween_property(cutscene_camera, "position", Vector3(2.8, 2.0, 111.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: caption.text = "A QUIET DRIVE HOME.")
+	tween.tween_interval(2.8)
+
+	# Leave the store and follow the road toward the parked car.
+	tween.tween_property(cutscene_camera, "position", Vector3(4.5, 2.0, 124.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		caption.text = ""
+		cutscene_camera.look_at(Vector3(0.0, 0.9, 118.0), Vector3.UP)
+	)
+	tween.tween_property(cutscene_camera, "position", Vector3(1.8, 1.8, 117.0), 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: caption.text = "SOMEWHERE ON THE ROAD...")
+	tween.tween_interval(2.0)
+
+	# A sudden impact is suggested with a camera jolt and hard cut, without graphic imagery.
+	tween.tween_property(cutscene_camera, "position", Vector3(2.4, 2.8, 114.5), 0.18).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(cutscene_camera, "rotation_degrees", Vector3(12.0, 0.0, 17.0), 0.18)
+	tween.tween_property(fade, "color:a", 1.0, 0.55)
+	tween.tween_callback(func() -> void:
+		caption.text = ""
 		grocery.queue_free()
 		cutscene_camera.position = Vector3(0.0, 2.65, 15.5)
+		cutscene_camera.rotation = Vector3.ZERO
 		cutscene_camera.look_at(Vector3(0.0, 1.55, 0.0), Vector3.UP)
-		caption.text = "RECOVERY BAY  //  SYSTEMS UNSTABLE"
 	)
+	tween.tween_interval(2.2)
+	tween.tween_callback(func() -> void: caption.text = "..."
+	)
+	tween.tween_interval(2.0)
+	tween.tween_callback(func() -> void: caption.text = "RECOVERY BAY  //  SYSTEMS UNSTABLE")
+	tween.tween_property(fade, "color:a", 0.0, 2.0)
+
+	# The facility wakes around the player. Keep the distant corridor ominous.
 	var alarm := get_node_or_null("RearHubAlarm") as OmniLight3D
-	tween.tween_property(fade, "color:a", 0.0, 1.1)
 	if is_instance_valid(alarm):
-		tween.parallel().tween_property(alarm, "light_energy", 1.8, 0.35)
-		tween.tween_property(alarm, "light_energy", 0.12, 0.3)
-		tween.tween_property(alarm, "light_energy", 1.6, 0.25)
-		tween.tween_property(alarm, "light_energy", 0.18, 0.4)
-	tween.tween_interval(1.0)
-	tween.tween_property(fade, "color:a", 1.0, 0.65)
+		tween.tween_property(alarm, "light_energy", 1.8, 0.35)
+		tween.tween_property(alarm, "light_energy", 0.12, 0.45)
+		tween.tween_property(alarm, "light_energy", 1.55, 0.3)
+		tween.tween_property(alarm, "light_energy", 0.18, 0.55)
+	tween.tween_interval(3.0)
+	tween.tween_callback(func() -> void: caption.text = "WAKE UP.")
+	tween.tween_interval(2.0)
+	tween.tween_property(fade, "color:a", 1.0, 1.1)
 	tween.tween_callback(func() -> void:
 		cutscene_camera.current = false
 		var player_camera := player.get_node_or_null("Camera3D") as Camera3D
