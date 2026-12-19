@@ -51,8 +51,9 @@ func _ready() -> void:
 	_build_hud()
 	_refresh_objective_hud()
 	SaveManager.apply_frame_limit()
+	# Enter gameplay directly on Android; avoid a black cinematic overlay.
 	if chapter == 1 and bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
-		_play_intro()
+		SaveManager.set_world_flag("play_intro", false)
 
 func _process(delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(stamina_bar):
