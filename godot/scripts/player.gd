@@ -36,7 +36,7 @@ func _add_key_action(action_name: String, key_code: Key) -> void:
 		InputMap.action_add_event(action_name, event)
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventScreenDrag and event.position.x > get_viewport_rect().size.x * 0.38:
+	if event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.38:
 		var invert := -1.0 if bool(SaveManager.get_setting("invert_look", false)) else 1.0
 		rotate_y(-event.relative.x * 0.004 * look_sensitivity)
 		pitch = clampf(pitch - event.relative.y * 0.004 * look_sensitivity * invert, -1.45, 1.45)
