@@ -61,7 +61,7 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.008, 0.014, 0.022)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.30, 0.42, 0.48)
+	environment.ambient_light_color = Color(0.34, 0.30, 0.24)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
 	environment.ambient_light_energy = 0.55 * brightness
 	world.environment = environment
@@ -124,11 +124,11 @@ func _build_spawn_console() -> void:
 	screen_mesh.size = Vector3(1.65, 1.55, 0.08)
 	screen.mesh = screen_mesh
 	screen.position = Vector3(0.0, 1.35, -2.88)
-	screen.material_override = _material(Color(0.02, 0.18, 0.21), 0.35, 0.25, Color(0.02, 0.42, 0.5))
+	screen.material_override = _material(Color(0.18, 0.12, 0.065), 0.35, 0.3, Color(0.42, 0.16, 0.025))
 	add_child(screen)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 2.0, -2.4)
-	lamp.light_color = Color(0.08, 0.72, 0.8)
+	lamp.light_color = Color(0.78, 0.58, 0.34)
 	lamp.light_energy = 0.55
 	lamp.omni_range = 4.0
 	add_child(lamp)
@@ -138,7 +138,7 @@ func _build_spawn_rear_hub() -> void:
 	var floor_mat := _material(Color(0.075, 0.105, 0.12), 0.32, 0.5)
 	var wall_mat := _material(Color(0.095, 0.13, 0.145), 0.25, 0.78)
 	var metal := _material(Color(0.025, 0.042, 0.052), 0.7, 0.32)
-	var glow := _material(Color(0.035, 0.34, 0.39), 0.25, 0.25, Color(0.02, 0.5, 0.58))
+	var glow := _material(Color(0.32, 0.18, 0.07), 0.25, 0.4, Color(0.52, 0.18, 0.025))
 	_add_box(self, "RearHubFloor", Vector3(8.0, 0.32, 28.0), Vector3(0, -0.2, 22.0), floor_mat, true)
 	_add_box(self, "RearHubCeiling", Vector3(8.0, 0.28, 28.0), Vector3(0, 4.72, 22.0), metal)
 	_add_box(self, "RearHubLeftWall", Vector3(0.3, 5.0, 28.0), Vector3(-4.0, 2.3, 22.0), wall_mat, true)
@@ -196,13 +196,13 @@ func _build_hud() -> void:
 		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
 	else:
 		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nWASD / ARROWS: MOVE     ESC: PAUSE"
-	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
+	hud_label.add_theme_color_override("font_color", Color(0.82, 0.79, 0.70))
 	hud_stack.add_child(hud_label)
 	objective_label = Label.new()
 	objective_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
 	hud_stack.add_child(objective_label)
 	status_message_label = Label.new()
-	status_message_label.add_theme_color_override("font_color", Color(0.76, 0.92, 0.94))
+	status_message_label.add_theme_color_override("font_color", Color(0.84, 0.80, 0.70))
 	hud_stack.add_child(status_message_label)
 	stamina_bar = ProgressBar.new()
 	stamina_bar.custom_minimum_size = Vector2(190, 12)
@@ -319,7 +319,7 @@ func _build_chapter_objectives() -> void:
 		card_mesh.size = Vector3(0.62, 0.06, 0.38)
 		card.mesh = card_mesh
 		card.position = Vector3(0.0, 0.18, 0.0)
-		card.material_override = _material(Color(0.12, 0.68, 0.72), 0.45, 0.25, Color(0.04, 0.62, 0.7))
+		card.material_override = _material(Color(0.42, 0.29, 0.12), 0.45, 0.32, Color(0.22, 0.09, 0.018))
 		pickup.add_child(card)
 		var card_label := Label3D.new()
 		card_label.text = "SECURITY"
@@ -348,11 +348,11 @@ func _build_chapter_objectives() -> void:
 	terminal_mesh.size = Vector3(1.4, 2.1, 0.18)
 	terminal.mesh = terminal_mesh
 	terminal.position = Vector3(2.3, 1.05, -62.0)
-	terminal.material_override = _material(Color(0.025, 0.09, 0.11), 0.6, 0.3, Color(0.02, 0.22, 0.26))
+	terminal.material_override = _material(Color(0.09, 0.075, 0.055), 0.6, 0.35, Color(0.18, 0.07, 0.012))
 	add_child(terminal)
 	var terminal_light := OmniLight3D.new()
 	terminal_light.position = Vector3(2.3, 2.0, -61.6)
-	terminal_light.light_color = Color(0.08, 0.72, 0.78)
+	terminal_light.light_color = Color(0.78, 0.48, 0.20)
 	terminal_light.light_energy = 0.45
 	terminal_light.omni_range = 4.0
 	add_child(terminal_light)
