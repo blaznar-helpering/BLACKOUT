@@ -33,31 +33,63 @@ func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
-	# Establish the camera and HUD before constructing the expensive procedural map.
-	# This also leaves a visible diagnostic if world construction fails.
 	_spawn_player()
-	player.process_mode = Node.PROCESS_MODE_DISABLED
+	# Keep the camera active while preventing movement before collision exists.
+	player.set_physics_process(false)
+	player.set_process_input(false)
+	player.set_process_unhandled_input(false)
+	var camera := player.get_node_or_null("Camera3D") as Camera3D
+	if is_instance_valid(camera):
+		camera.make_current()
 	mobile_controls = _is_mobile_device()
 	_build_hud()
 	_refresh_objective_hud()
 	_set_status_message("BUILDING WORLD...")
+	_build_environment()
+	# Present a visible, lit arrival area before any expensive map work.
+	_build_arrival_preview()
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
 	if chapter >= 2:
 		_build_chapter_two_world()
 		_build_chapter_two_objectives()
 		_build_survival_supplies()
 		_restore_structures()
 	else:
-		_build_environment()
 		await _build_facility_map()
 		_build_spawn_console()
 		_build_spawn_rear_hub()
 		_build_chapter_objectives()
-	player.process_mode = Node.PROCESS_MODE_INHERIT
+	var preview := get_node_or_null("ArrivalPreview")
+	if is_instance_valid(preview):
+		preview.queue_free()
+	player.set_physics_process(true)
+	player.set_process_input(true)
+	player.set_process_unhandled_input(true)
+	if is_instance_valid(camera):
+		camera.make_current()
 	_set_status_message("WORLD READY")
 	SaveManager.apply_frame_limit()
-	# Enter gameplay directly on Android; avoid a black cinematic overlay.
 	if chapter == 1 and bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
 		SaveManager.set_world_flag("play_intro", false)
+
+func _build_arrival_preview() -> void:
+	var preview := Node3D.new()
+	preview.name = "ArrivalPreview"
+	add_child(preview)
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.22, 0.23, 0.22)
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.32, 0.30, 0.26)
+	wall_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(0.85, 0.55, 0.25)
+	var p := player.position
+	_add_box(preview, "Floor", Vector3(8, 0.15, 10), p + Vector3(0, -0.18, -2), floor_mat)
+	_add_box(preview, "Wall", Vector3(8, 4, 0.15), p + Vector3(0, 1.8, -6), wall_mat)
+	_add_box(preview, "Light", Vector3(2, 0.12, 0.1), p + Vector3(0, 2.8, -5.8), glow)
 
 func _process(delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(stamina_bar):
