@@ -22,6 +22,8 @@ var hunger := 100.0
 var hydration := 100.0
 var survival_elapsed := 0.0
 var survival_label: Label
+var building_panel: PanelContainer
+var placed_structures: Array = []
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -38,6 +40,7 @@ func _ready() -> void:
 	if chapter >= 2:
 		_build_chapter_two_objectives()
 		_build_survival_supplies()
+		_restore_structures()
 	else:
 		_build_chapter_objectives()
 	mobile_controls = _is_mobile_device()
@@ -332,6 +335,8 @@ func _build_hud() -> void:
 		hud_stack.add_child(survival_label)
 		_update_survival()
 	_build_inventory_hud(layer)
+	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+		_build_construction_hud(layer)
 	# Add touch controls last so they render above every other HUD element.
 	if mobile_controls:
 		_build_mobile_controls(layer)
@@ -417,7 +422,9 @@ func _use_focused_object() -> void:
 		_set_status_message("NOTHING IN REACH")
 		return
 	var target := hit.get("collider") as Node
-	if target != null and target.is_in_group("survival_supply"):
+	if target != null and target.is_in_group("building_material"):
+		_collect_building_material(target)
+	elif target != null and target.is_in_group("survival_supply"):
 		_collect_survival_supply(target)
 	elif target != null and target.is_in_group("interactable"):
 		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
@@ -933,3 +940,148 @@ func _update_survival() -> void:
 	SaveManager.set_world_flag("hydration", hydration)
 	if is_instance_valid(survival_label):
 		survival_label.text = "FOOD %d%%  |  WATER %d%%" % [int(hunger), int(hydration)]
+
+# Chapter 02 construction: collect timber, then place simple shelter pieces.
+func _build_construction_hud(layer: CanvasLayer) -> void:
+	var open := Button.new()
+	open.text = "BUILD"
+	open.anchor_left = 1.0
+	open.anchor_right = 1.0
+	open.offset_left = -150
+	open.offset_right = -18
+	open.offset_top = 132
+	open.offset_bottom = 176
+	layer.add_child(open)
+	open.add_to_group("touch_ui")
+	open.pressed.connect(_toggle_building)
+	building_panel = PanelContainer.new()
+	layer.add_child(building_panel)
+	building_panel.anchor_left = 0.5
+	building_panel.anchor_right = 0.5
+	building_panel.anchor_top = 0.5
+	building_panel.anchor_bottom = 0.5
+	building_panel.offset_left = -170
+	building_panel.offset_right = 170
+	building_panel.offset_top = -150
+	building_panel.offset_bottom = 150
+	building_panel.add_to_group("touch_ui")
+	building_panel.hide()
+	_populate_building()
+	for i in range(6):
+		var id := "timber_pickup_%d" % i
+		if bool(SaveManager.current_save.get("world_flags", {}).get(id, false)):
+			continue
+		var body := StaticBody3D.new()
+		body.position = Vector3(3.0 if i % 2 == 0 else -3.0, 0.45, -16.0 - i * 20.0)
+		body.add_to_group("building_material")
+		body.set_meta("pickup_id", id)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.8, 0.7, 1.2)
+		shape.shape = box
+		body.add_child(shape)
+		var mesh := MeshInstance3D.new()
+		var wood := BoxMesh.new()
+		wood.size = box.size
+		mesh.mesh = wood
+		mesh.material_override = _material(Color(0.28, 0.17, 0.08))
+		body.add_child(mesh)
+		var label := Label3D.new()
+		label.text = "TIMBER"
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.position.y = 0.65
+		body.add_child(label)
+		add_child(body)
+
+func _collect_building_material(target: Node) -> void:
+	var inv: Dictionary = SaveManager.current_save.get("inventory", {})
+	SaveManager.set_inventory_item("timber", int(inv.get("timber", 0)) + 3)
+	SaveManager.set_world_flag(str(target.get_meta("pickup_id")), true)
+	target.queue_free()
+	_set_status_message("TIMBER +3")
+	_refresh_inventory_panel()
+
+func _toggle_building() -> void:
+	if paused or not is_instance_valid(building_panel):
+		return
+	building_panel.visible = not building_panel.visible
+	if building_panel.visible:
+		_populate_building()
+		var joystick := get_tree().get_first_node_in_group("touch_joystick")
+		if is_instance_valid(joystick): joystick.call("_reset")
+		player.set_physics_process(false)
+		player.set_process_input(false)
+		player.set_process_unhandled_input(false)
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	else:
+		player.set_physics_process(true)
+		player.set_process_input(true)
+		player.set_process_unhandled_input(true)
+		if not mobile_controls: Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _populate_building() -> void:
+	for child in building_panel.get_children():
+		child.queue_free()
+	var stack := VBoxContainer.new()
+	building_panel.add_child(stack)
+	var heading := Label.new()
+	heading.text = "BUILD  |  Timber: %d" % int(SaveManager.current_save.get("inventory", {}).get("timber", 0))
+	stack.add_child(heading)
+	for piece in ["Wall", "Floor", "Camp shelter"]:
+		var button := Button.new()
+		button.text = piece + (" (3 timber)" if piece != "Camp shelter" else " (6 timber)")
+		button.pressed.connect(_place_structure.bind(piece))
+		stack.add_child(button)
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(_toggle_building)
+	stack.add_child(close)
+
+func _place_structure(piece: String) -> void:
+	var cost := 6 if piece == "Camp shelter" else 3
+	var inv: Dictionary = SaveManager.current_save.get("inventory", {})
+	if int(inv.get("timber", 0)) < cost:
+		_set_status_message("NOT ENOUGH TIMBER")
+		return
+	var camera := player.get_node_or_null("Camera3D") as Camera3D
+	if camera == null: return
+	var forward := -camera.global_transform.basis.z
+	forward.y = 0
+	forward = forward.normalized()
+	var pos := player.global_position + forward * 4.0
+	pos.y = 0.0
+	# Keep construction inside the outdoor play area and away from its boundary.
+	if absf(pos.x) > 7.0 or pos.z > 8.0 or pos.z < -137.0:
+		_set_status_message("CANNOT BUILD HERE")
+		return
+	var angle := snappedf(atan2(forward.x, forward.z), PI / 2.0)
+	var record := {"piece": piece, "x": pos.x, "z": pos.z, "angle": angle}
+	_spawn_structure(record)
+	placed_structures.append(record)
+	SaveManager.set_world_flag("placed_structures", placed_structures)
+	SaveManager.set_inventory_item("timber", int(inv.get("timber", 0)) - cost)
+	_toggle_building()
+	_set_status_message("STRUCTURE PLACED")
+
+func _restore_structures() -> void:
+	placed_structures = SaveManager.current_save.get("world_flags", {}).get("placed_structures", []).duplicate(true)
+	for record in placed_structures:
+		_spawn_structure(record)
+
+func _spawn_structure(record: Dictionary) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(float(record.get("x", 0)), 0.0, float(record.get("z", 0)))
+	root.rotation.y = float(record.get("angle", 0))
+	add_child(root)
+	var wood := _material(Color(0.28, 0.17, 0.08), 0.0, 0.9)
+	var piece := str(record.get("piece", "Wall"))
+	if piece == "Floor":
+		_add_box(root, "TimberFloor", Vector3(3, 0.16, 3), Vector3(0, 0.04, 0), wood, true)
+	elif piece == "Wall":
+		_add_box(root, "TimberWall", Vector3(3, 2.5, 0.22), Vector3(0, 1.25, 0), wood, true)
+	else:
+		_add_box(root, "ShelterFloor", Vector3(3, 0.16, 3), Vector3(0, 0.04, 0), wood, true)
+		_add_box(root, "ShelterBack", Vector3(3, 2.5, 0.22), Vector3(0, 1.25, 1.4), wood, true)
+		_add_box(root, "ShelterLeft", Vector3(0.22, 2.5, 3), Vector3(-1.4, 1.25, 0), wood, true)
+		_add_box(root, "ShelterRight", Vector3(0.22, 2.5, 3), Vector3(1.4, 1.25, 0), wood, true)
+		_add_box(root, "ShelterRoof", Vector3(3.2, 0.2, 3.2), Vector3(0, 2.6, 0), wood, true)
