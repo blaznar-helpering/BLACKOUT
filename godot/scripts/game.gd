@@ -11,13 +11,14 @@ var inventory_panel: PanelContainer
 var hotbar: HBoxContainer
 var selected_slot := 0
 var mobile_controls := false
+const FACILITY_MAP_SCRIPT := preload("res://scripts/facility_map.gd")
 var equipped_slots: Array = ["", "", "", "", ""]
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
 	_build_environment()
-	_build_corridor()
+	_build_facility_map()
 	_spawn_player()
 	mobile_controls = _is_mobile_device()
 	_build_hud()
@@ -117,6 +118,13 @@ func _build_corridor() -> void:
 		lamp.omni_range = 8.0
 		lamp.shadow_enabled = false
 		add_child(lamp)
+
+func _build_facility_map() -> void:
+	var facility := Node3D.new()
+	facility.name = "FacilityMap"
+	add_child(facility)
+	facility.set_script(FACILITY_MAP_SCRIPT)
+	facility.call("build", SURFACE_SHADER, SaveManager.get_graphics_preset(), float(SaveManager.get_setting("brightness", 1.0)))
 
 func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate()
