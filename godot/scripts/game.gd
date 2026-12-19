@@ -21,6 +21,8 @@ var sprint_button: Button
 var hunger := 100.0
 var hydration := 100.0
 var survival_elapsed := 0.0
+var exhaustion_seconds := 0.0
+var survival_dead := false
 var survival_label: Label
 var building_panel: PanelContainer
 var placed_structures: Array = []
@@ -59,6 +61,8 @@ func _process(delta: float) -> void:
 			status_message_label.text = ""
 	if not paused:
 		if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+			_update_exhaustion(delta)
+			if survival_dead: return
 			survival_elapsed += delta
 			if survival_elapsed >= 10.0:
 				survival_elapsed = 0.0
@@ -1085,3 +1089,56 @@ func _spawn_structure(record: Dictionary) -> void:
 		_add_box(root, "ShelterLeft", Vector3(0.22, 2.5, 3), Vector3(-1.4, 1.25, 0), wood, true)
 		_add_box(root, "ShelterRight", Vector3(0.22, 2.5, 3), Vector3(1.4, 1.25, 0), wood, true)
 		_add_box(root, "ShelterRoof", Vector3(3.2, 0.2, 3.2), Vector3(0, 2.6, 0), wood, true)
+
+# Depletion is timed continuously, independently of the slower meter tick.
+func _update_exhaustion(delta: float) -> void:
+	if survival_dead or not is_instance_valid(player):
+		return
+	var depleted := hunger <= 0.0 or hydration <= 0.0
+	if depleted:
+		exhaustion_seconds += delta
+		player.set("survival_distress", 1.0)
+		if exhaustion_seconds >= 10.0:
+			_survival_death()
+	else:
+		exhaustion_seconds = 0.0
+		player.set("survival_distress", 0.0)
+
+func _survival_death() -> void:
+	if survival_dead: return
+	survival_dead = true
+	paused = true
+	get_tree().paused = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var shade := ColorRect.new()
+	shade.color = Color(0.025, 0.008, 0.008, 0.95)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var stack := VBoxContainer.new()
+	center.add_child(stack)
+	var title := Label.new()
+	title.text = "YOU DIED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 38)
+	stack.add_child(title)
+	var reason := Label.new()
+	reason.text = "Dehydration" if hydration <= 0.0 else "Starvation"
+	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(reason)
+	var retry := Button.new()
+	retry.text = "Retry chapter"
+	retry.pressed.connect(_retry_survival)
+	stack.add_child(retry)
+
+func _retry_survival() -> void:
+	SaveManager.set_world_flag("hunger", 100.0)
+	SaveManager.set_world_flag("hydration", 100.0)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
