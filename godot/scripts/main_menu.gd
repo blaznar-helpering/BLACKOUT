@@ -95,14 +95,14 @@ func _build_menu_hallway(viewport: SubViewport) -> void:
 	red_mat.emission_enabled = true
 	red_mat.emission = Color(0.65, 0.012, 0.006)
 	_menu_box(world, "HallFloor", Vector3(9, 0.25, 44), Vector3(0, -0.2, -14), floor_mat)
-	add_box("HallCeiling", Vector3(9, 0.25, 44), Vector3(0, 4.8, -14), wall_mat)
-	add_box("HallLeftWall", Vector3(0.3, 5, 44), Vector3(-4.5, 2.3, -14), wall_mat)
-	add_box("HallRightWall", Vector3(0.3, 5, 44), Vector3(4.5, 2.3, -14), wall_mat)
+	_menu_box(world, "HallCeiling", Vector3(9, 0.25, 44), Vector3(0, 4.8, -14), wall_mat)
+	_menu_box(world, "HallLeftWall", Vector3(0.3, 5, 44), Vector3(-4.5, 2.3, -14), wall_mat)
+	_menu_box(world, "HallRightWall", Vector3(0.3, 5, 44), Vector3(4.5, 2.3, -14), wall_mat)
 	for i in range(9):
 		var z := 5.0 - float(i) * 4.8
-		add_box("CeilingRib_%d" % i, Vector3(8.8, 0.12, 0.22), Vector3(0, 4.58, z), wall_mat)
-		add_box("RedStrip_%d" % i, Vector3(0.08, 0.045, 2.4), Vector3(-4.25, 3.7, z), red_mat)
-		add_box("FloorGuide_%d" % i, Vector3(0.08, 0.035, 2.0), Vector3(4.25, 0.0, z), red_mat)
+		_menu_box(world, "CeilingRib_%d" % i, Vector3(8.8, 0.12, 0.22), Vector3(0, 4.58, z), wall_mat)
+		_menu_box(world, "RedStrip_%d" % i, Vector3(0.08, 0.045, 2.4), Vector3(-4.25, 3.7, z), red_mat)
+		_menu_box(world, "FloorGuide_%d" % i, Vector3(0.08, 0.035, 2.0), Vector3(4.25, 0.0, z), red_mat)
 	var king := Node3D.new()
 	king.set_script(load("res://scripts/king_monster.gd"))
 	king.position = Vector3(0, 0, -27)
