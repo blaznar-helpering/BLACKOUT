@@ -181,6 +181,29 @@ func _build_room_furnishings() -> void:
 		_box(self, "RightCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(3.65, 0.05, z), dark_metal)
 		_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
 
+
+	# New deep-wing spaces: archive stacks, generator hardware, wash-down frames and specimen lockers.
+	for row in range(3):
+		for shelf in range(3):
+			var ax := -12.4 + float(shelf) * 2.8
+			var az := -63.0 - float(row) * 3.2
+			_box(self, "ArchiveRack_%d_%d" % [row, shelf], Vector3(1.9, 3.1, 0.55), Vector3(ax, 1.55, az), dark_metal)
+			for level in range(4):
+				_box(self, "ArchiveDrawer_%d_%d_%d" % [row, shelf, level], Vector3(1.55, 0.48, 0.62), Vector3(ax, 0.48 + float(level) * 0.72, az + 0.3), trim)
+	for i in range(4):
+		var px := 7.0 + float(i) * 1.7
+		_box(self, "PowerGenerator_%d" % i, Vector3(1.25, 3.0, 1.4), Vector3(px, 1.5, -67.0), dark_metal)
+		_box(self, "GeneratorWarning_%d" % i, Vector3(0.8, 0.08, 0.08), Vector3(px, 2.2, -66.25), indicator)
+		_box(self, "PowerCable_%d" % i, Vector3(0.18, 0.18, 5.0), Vector3(px, 3.8, -76.0), trim)
+	for i in range(3):
+		var dx := -12.0 + float(i) * 2.5
+		_box(self, "DeconFrame_%d" % i, Vector3(1.9, 3.4, 0.22), Vector3(dx, 1.7, -85.0), trim)
+		_box(self, "DeconPanel_%d" % i, Vector3(1.3, 2.6, 0.08), Vector3(dx, 1.7, -84.82), glass)
+	for i in range(4):
+		var sx := 7.0 + float(i) * 1.65
+		_box(self, "SpecimenLocker_%d" % i, Vector3(1.25, 3.3, 1.1), Vector3(sx, 1.65, -85.0), dark_metal)
+		_box(self, "SpecimenWindow_%d" % i, Vector3(0.82, 2.1, 0.08), Vector3(sx, 1.8, -84.42), glass)
+
 func _build_lighting() -> void:
 	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0, -67.0, -77.0, -87.0, -94.0]
 	var count := 2 if preset == "Battery Saver" else (6 if preset == "Ultra" else (4 if preset == "High" else 3))
