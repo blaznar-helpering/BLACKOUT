@@ -13,6 +13,9 @@ var selected_slot := 0
 var mobile_controls := false
 const FACILITY_MAP_SCRIPT := preload("res://scripts/facility_map.gd")
 var equipped_slots: Array = ["", "", "", "", ""]
+var objective_label: Label
+var status_message_label: Label
+var status_message_time := 0.0
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -20,13 +23,19 @@ func _ready() -> void:
 	_build_environment()
 	_build_facility_map()
 	_spawn_player()
+	_build_chapter_objectives()
 	mobile_controls = _is_mobile_device()
 	_build_hud()
+	_refresh_objective_hud()
 	SaveManager.apply_frame_limit()
 	if bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
 		_play_intro()
 
 func _process(delta: float) -> void:
+	if status_message_time > 0.0:
+		status_message_time = maxf(0.0, status_message_time - delta)
+		if status_message_time == 0.0 and is_instance_valid(status_message_label):
+			status_message_label.text = ""
 	if not paused:
 		SaveManager.add_play_time(delta)
 		autosave_elapsed += delta
@@ -149,17 +158,126 @@ func _build_hud() -> void:
 	style.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel", style)
 	layer.add_child(panel)
+	var hud_stack := VBoxContainer.new()
+	hud_stack.add_theme_constant_override("separation", 5)
+	panel.add_child(hud_stack)
 	hud_label = Label.new()
 	if mobile_controls:
 		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
 	else:
 		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nWASD / ARROWS: MOVE     ESC: PAUSE"
 	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
-	panel.add_child(hud_label)
+	hud_stack.add_child(hud_label)
+	objective_label = Label.new()
+	objective_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
+	hud_stack.add_child(objective_label)
+	status_message_label = Label.new()
+	status_message_label.add_theme_color_override("font_color", Color(0.76, 0.92, 0.94))
+	hud_stack.add_child(status_message_label)
 
 	if mobile_controls:
 		_build_mobile_controls(layer)
 	_build_inventory_hud(layer)
+
+
+func _build_chapter_objectives() -> void:
+	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
+	if int(inventory.get("security_keycard", 0)) <= 0:
+		var pickup := Area3D.new()
+		pickup.name = "SecurityKeycardPickup"
+		pickup.position = Vector3(-10.0, 1.1, -7.0)
+		pickup.collision_layer = 0
+		pickup.collision_mask = 1
+		var pickup_shape := CollisionShape3D.new()
+		var pickup_sphere := SphereShape3D.new()
+		pickup_sphere.radius = 1.25
+		pickup_shape.shape = pickup_sphere
+		pickup.add_child(pickup_shape)
+		var card := MeshInstance3D.new()
+		var card_mesh := BoxMesh.new()
+		card_mesh.size = Vector3(0.62, 0.06, 0.38)
+		card.mesh = card_mesh
+		card.position = Vector3(0.0, 0.18, 0.0)
+		card.material_override = _material(Color(0.12, 0.68, 0.72), 0.45, 0.25, Color(0.04, 0.62, 0.7))
+		pickup.add_child(card)
+		var glow := OmniLight3D.new()
+		glow.position = Vector3(0.0, 0.65, 0.0)
+		glow.light_color = Color(0.1, 0.8, 0.88)
+		glow.light_energy = 0.55
+		glow.omni_range = 2.8
+		pickup.add_child(glow)
+		add_child(pickup)
+		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
+
+	var exit_zone := Area3D.new()
+	exit_zone.name = "ChapterExitTrigger"
+	exit_zone.position = Vector3(0.0, 1.0, -60.0)
+	exit_zone.collision_layer = 0
+	exit_zone.collision_mask = 1
+	var exit_shape := CollisionShape3D.new()
+	var exit_box := BoxShape3D.new()
+	exit_box.size = Vector3(4.0, 3.0, 3.0)
+	exit_shape.shape = exit_box
+	exit_zone.add_child(exit_shape)
+	add_child(exit_zone)
+	exit_zone.body_entered.connect(_on_exit_body_entered)
+
+	var terminal := MeshInstance3D.new()
+	terminal.name = "ExitAccessTerminal"
+	var terminal_mesh := BoxMesh.new()
+	terminal_mesh.size = Vector3(1.4, 2.1, 0.18)
+	terminal.mesh = terminal_mesh
+	terminal.position = Vector3(2.3, 1.05, -62.0)
+	terminal.material_override = _material(Color(0.025, 0.09, 0.11), 0.6, 0.3, Color(0.02, 0.22, 0.26))
+	add_child(terminal)
+	var terminal_light := OmniLight3D.new()
+	terminal_light.position = Vector3(2.3, 2.0, -61.6)
+	terminal_light.light_color = Color(0.08, 0.72, 0.78)
+	terminal_light.light_energy = 0.45
+	terminal_light.omni_range = 4.0
+	add_child(terminal_light)
+
+func _on_keycard_body_entered(body: Node3D, pickup: Area3D) -> void:
+	if body != player:
+		return
+	SaveManager.set_inventory_item("security_keycard", 1)
+	SaveManager.set_objective_state("find_security_keycard", true)
+	pickup.queue_free()
+	_refresh_inventory_panel()
+	_refresh_objective_hud()
+	_set_status_message("SECURITY KEYCARD ACQUIRED")
+
+func _on_exit_body_entered(body: Node3D) -> void:
+	if body != player:
+		return
+	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
+	if int(inventory.get("security_keycard", 0)) <= 0:
+		_set_status_message("ACCESS DENIED — SECURITY KEYCARD REQUIRED")
+		return
+	if bool(SaveManager.current_save.get("world_flags", {}).get("chapter_1_complete", false)):
+		return
+	SaveManager.set_objective_state("reach_exit", true)
+	SaveManager.set_world_flag("chapter_1_complete", true)
+	_refresh_objective_hud()
+	_set_status_message("CHAPTER 01 COMPLETE — DEMO EXIT REACHED")
+
+func _refresh_objective_hud() -> void:
+	if not is_instance_valid(objective_label):
+		return
+	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
+	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
+	if bool(flags.get("chapter_1_complete", false)):
+		objective_label.text = "OBJECTIVE COMPLETE  //  CHAPTER 01 DEMO"
+	elif int(inventory.get("security_keycard", 0)) > 0:
+		objective_label.text = "OBJECTIVE  //  Reach the exit bulkhead"
+	else:
+		objective_label.text = "OBJECTIVE  //  Find the security keycard"
+
+func _set_status_message(message: String) -> void:
+	if is_instance_valid(status_message_label):
+		status_message_label.text = message
+		status_message_time = 4.0
+
 
 func _build_mobile_controls(layer: CanvasLayer) -> void:
 	var joystick := preload("res://scripts/touch_joystick.gd").new()
@@ -345,6 +463,16 @@ func _build_inventory_hud(layer: CanvasLayer) -> void:
 	inventory_panel.offset_bottom = 110
 	var stack := VBoxContainer.new()
 	inventory_panel.add_child(stack)
+	_populate_inventory_panel()
+	inventory_panel.hide()
+
+
+func _populate_inventory_panel() -> void:
+	if not is_instance_valid(inventory_panel) or inventory_panel.get_child_count() == 0:
+		return
+	var stack := inventory_panel.get_child(0) as VBoxContainer
+	for child in stack.get_children():
+		child.queue_free()
 	var heading := Label.new()
 	heading.text = "INVENTORY"
 	stack.add_child(heading)
@@ -366,7 +494,11 @@ func _build_inventory_hud(layer: CanvasLayer) -> void:
 	close.text = "Close"
 	close.pressed.connect(_toggle_inventory)
 	stack.add_child(close)
-	inventory_panel.hide()
+
+func _refresh_inventory_panel() -> void:
+	if is_instance_valid(inventory_panel):
+		_populate_inventory_panel()
+
 
 func _select_slot(index: int) -> void:
 	selected_slot = clampi(index, 0, 4)
@@ -380,6 +512,8 @@ func _toggle_inventory() -> void:
 	if paused or not is_instance_valid(inventory_panel):
 		return
 	inventory_panel.visible = not inventory_panel.visible
+	if inventory_panel.visible:
+		_populate_inventory_panel()
 	if inventory_panel.visible:
 		var joystick := get_tree().get_first_node_in_group("touch_joystick")
 		if is_instance_valid(joystick):
