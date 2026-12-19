@@ -35,9 +35,11 @@ See:
 
 ## Current implementation
 
-The `prototype/web-first-playable` branch contains an initial browser-based 3D prototype in `web/`, using Three.js. It includes a small Chapter 1 facility slice, desktop and touchscreen controls, a photograph clue, a security terminal, a bulkhead, a checkpoint, and local browser saving.
+The `godot/` folder is the beginning of the native Godot 4 project, using the Mobile renderer. It currently has a functional main menu, New Game, Continue with a local checkpoint save, a settings screen, a first-person corridor greybox, pause/menu return, and basic touchscreen movement/look controls. Graphics presets currently adjust frame caps, visible camera distance, and the number of dynamic corridor lights; brightness, FOV, sensitivity, and invert-look settings are persisted.
 
-The prototype is a greybox and is **not yet runtime-tested on the target Android device**. It is not a complete chapter, native APK, or finished PC build. GitHub Pages deployment is configured in `.github/workflows/pages.yml`; a successful workflow run and a working Pages URL are still required before calling it deployed.
+This is an early foundation, **not a finished chapter or Android APK**. It has not yet been run in Godot Editor or tested on a physical Android device. The GitHub Actions Godot validation workflow is intended to check project import/startup; a passing CI run is not a substitute for visual or device testing.
+
+The older Three.js browser prototype remains in `web/` while the native project is developed. See [Godot implementation notes](docs/GODOT_IMPLEMENTATION.md).
 
 ## Development branches
 
