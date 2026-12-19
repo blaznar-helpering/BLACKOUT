@@ -24,10 +24,12 @@ func _input(event: InputEvent) -> void:
 		_update_stick(get_global_transform_with_canvas().affine_inverse() * event.position)
 
 func _update_stick(local_pos: Vector2) -> void:
-	stick = ((local_pos - size * 0.5) / RADIUS).limit_length(1.0)
-	if stick.length() < 0.12:
-		stick = Vector2.ZERO
-	queue_redraw()
+	var new_stick := ((local_pos - size * 0.5) / RADIUS).limit_length(1.0)
+	if new_stick.length() < 0.12:
+		new_stick = Vector2.ZERO
+	if new_stick.distance_to(stick) > 0.005:
+		stick = new_stick
+		queue_redraw()
 
 func _reset() -> void:
 	touch_id = -1
