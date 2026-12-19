@@ -10,6 +10,7 @@ func _ready() -> void:
 	_ensure_input_actions()
 	look_sensitivity = float(SaveManager.get_setting("look_sensitivity", 1.0))
 	camera.fov = float(SaveManager.get_setting("fov", 78.0))
+	camera.far = float(SaveManager.get_setting("render_distance", 55.0))
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _ensure_input_actions() -> void:
@@ -31,6 +32,13 @@ func _add_key_action(action_name: String, key_code: Key) -> void:
 		return existing is InputEventKey and existing.physical_keycode == key_code
 	):
 		InputMap.action_add_event(action_name, event)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag and event.position.x > get_viewport_rect().size.x * 0.38:
+		var invert := -1.0 if bool(SaveManager.get_setting("invert_look", false)) else 1.0
+		rotate_y(-event.relative.x * 0.004 * look_sensitivity)
+		pitch = clampf(pitch - event.relative.y * 0.004 * look_sensitivity * invert, -1.45, 1.45)
+		camera.rotation.x = pitch
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
