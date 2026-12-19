@@ -11,7 +11,7 @@ func _ready() -> void:
 	look_sensitivity = float(SaveManager.get_setting("look_sensitivity", 1.0))
 	camera.fov = float(SaveManager.get_setting("fov", 78.0))
 	var preset := SaveManager.get_graphics_preset()
-	var default_distance := 35.0 if preset == "Battery Saver" else (90.0 if preset == "High" else 55.0)
+	var default_distance := 35.0 if preset == "Battery Saver" else (150.0 if preset == "Ultra" else (90.0 if preset == "High" else 55.0))
 	camera.far = float(SaveManager.get_setting("render_distance", default_distance))
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
