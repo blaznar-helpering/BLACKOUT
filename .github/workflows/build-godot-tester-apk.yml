@@ -99,7 +99,19 @@ jobs:
             echo "BLACKOUT_SIGNING_MODE=release" >> "$GITHUB_ENV"
           else
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-            sed -i "s|^keystore/debug=.*|keystore/debug=\\"$HOME/.android/debug.keystore\\"|" godot/export_presets.cfg
+            python3 - <<'PY'
+            from pathlib import Path
+            path = Path("godot/export_presets.cfg")
+            text = path.read_text()
+            key = "keystore/debug="
+            value = 'keystore/debug="' + str(Path.home() / ".android/debug.keystore") + '"'
+            lines = text.splitlines()
+            matches = [i for i, line in enumerate(lines) if line.startswith(key)]
+            if len(matches) != 1:
+                raise SystemExit("Expected exactly one keystore/debug field")
+            lines[matches[0]] = value
+            path.write_text("\n".join(lines) + "\n")
+            PY
             echo "BLACKOUT_SIGNING_MODE=debug" >> "$GITHUB_ENV"
             echo "::notice::Using an ephemeral debug signing key. This tester APK may require uninstalling the previous tester before installation."
           fi
