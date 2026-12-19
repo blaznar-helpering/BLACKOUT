@@ -163,20 +163,20 @@ func _start_new_game() -> void:
 		confirmation.confirmed.connect(func() -> void:
 			SaveManager.new_game()
 			SaveManager.set_world_flag("play_intro", true)
-			get_tree().change_scene_to_file(GAME_SCENE)
+			_enter_game_with_loading()
 		)
 		add_child(confirmation)
 		confirmation.popup_centered()
 		return
 	SaveManager.new_game()
 	SaveManager.set_world_flag("play_intro", true)
-	get_tree().change_scene_to_file(GAME_SCENE)
+	_enter_game_with_loading()
 
 func _continue_game() -> void:
 	if not SaveManager.has_save():
 		return
 	SaveManager.load_game()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	_enter_game_with_loading()
 
 func _build_settings() -> void:
 	_make_screen("SETTINGS")
@@ -278,3 +278,8 @@ func _menu_box(world: Node3D, label: String, size: Vector3, pos: Vector3, mat: M
 	instance.position = pos
 	instance.material_override = mat
 	world.add_child(instance)
+
+func _enter_game_with_loading() -> void:
+	var loader := preload("res://scripts/loading_screen.gd").new()
+	get_tree().root.add_child(loader)
+	loader.start_game()
