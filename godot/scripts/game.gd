@@ -45,7 +45,8 @@ func _ready() -> void:
 	_build_hud()
 	_refresh_objective_hud()
 	_set_status_message("BUILDING WORLD...")
-	_build_environment()
+	if chapter == 1:
+		_build_environment()
 	# Present a visible, lit arrival area before any expensive map work.
 	_build_arrival_preview()
 	await RenderingServer.frame_post_draw
