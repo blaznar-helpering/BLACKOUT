@@ -280,6 +280,6 @@ func _menu_box(world: Node3D, label: String, size: Vector3, pos: Vector3, mat: M
 	world.add_child(instance)
 
 func _enter_game_with_loading() -> void:
-	var loader := preload("res://scripts/loading_screen.gd").new()
-	get_tree().root.add_child(loader)
-	loader.start_game()
+	var err := get_tree().change_scene_to_file(GAME_SCENE)
+	if err != OK:
+		status_label.text = "Could not start world. Please try again."
