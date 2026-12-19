@@ -18,6 +18,10 @@ var status_message_label: Label
 var status_message_time := 0.0
 var stamina_bar: ProgressBar
 var sprint_button: Button
+var hunger := 100.0
+var hydration := 100.0
+var survival_elapsed := 0.0
+var survival_label: Label
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -33,6 +37,7 @@ func _ready() -> void:
 	_spawn_player()
 	if chapter >= 2:
 		_build_chapter_two_objectives()
+		_build_survival_supplies()
 	else:
 		_build_chapter_objectives()
 	mobile_controls = _is_mobile_device()
@@ -50,6 +55,13 @@ func _process(delta: float) -> void:
 		if status_message_time == 0.0 and is_instance_valid(status_message_label):
 			status_message_label.text = ""
 	if not paused:
+		if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+			survival_elapsed += delta
+			if survival_elapsed >= 10.0:
+				survival_elapsed = 0.0
+				hunger = maxf(0.0, hunger - 0.25)
+				hydration = maxf(0.0, hydration - 0.4)
+				_update_survival()
 		SaveManager.add_play_time(delta)
 		autosave_elapsed += delta
 		if autosave_elapsed >= 20.0:
@@ -315,6 +327,10 @@ func _build_hud() -> void:
 	stamina_bar.value = 100.0
 	stamina_bar.show_percentage = false
 	hud_stack.add_child(stamina_bar)
+	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+		survival_label = Label.new()
+		hud_stack.add_child(survival_label)
+		_update_survival()
 	_build_inventory_hud(layer)
 	# Add touch controls last so they render above every other HUD element.
 	if mobile_controls:
@@ -401,7 +417,9 @@ func _use_focused_object() -> void:
 		_set_status_message("NOTHING IN REACH")
 		return
 	var target := hit.get("collider") as Node
-	if target != null and target.is_in_group("interactable"):
+	if target != null and target.is_in_group("survival_supply"):
+		_collect_survival_supply(target)
+	elif target != null and target.is_in_group("interactable"):
 		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
 	else:
 		_set_status_message("THIS OBJECT CANNOT BE USED")
@@ -862,3 +880,56 @@ func _assign_item(item: String) -> void:
 	equipped_slots[selected_slot] = item
 	SaveManager.set_world_flag("hotbar", equipped_slots.duplicate())
 	_select_slot(selected_slot)
+
+# Chapter 02 survival prototype: persistent needs and finite supply caches.
+func _build_survival_supplies() -> void:
+	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
+	hunger = float(flags.get("hunger", 100.0))
+	hydration = float(flags.get("hydration", 100.0))
+	var locations := [Vector3(2, 0.6, -10), Vector3(-2, 0.6, -38), Vector3(2, 0.6, -72), Vector3(-2, 0.6, -108)]
+	for i in range(locations.size()):
+		var id := "outside_cache_%d" % i
+		if bool(flags.get(id, false)):
+			continue
+		var body := StaticBody3D.new()
+		body.position = locations[i]
+		body.add_to_group("survival_supply")
+		body.set_meta("cache_id", id)
+		var kind := "food" if i % 2 == 0 else "water"
+		body.set_meta("supply_kind", kind)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.9, 0.8, 0.65)
+		shape.shape = box
+		body.add_child(shape)
+		var mesh_node := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = box.size
+		mesh_node.mesh = mesh
+		mesh_node.material_override = _material(Color(0.32, 0.22, 0.10) if kind == "food" else Color(0.12, 0.25, 0.28), 0.3, 0.65)
+		body.add_child(mesh_node)
+		var label := Label3D.new()
+		label.text = "RATIONS" if kind == "food" else "WATER"
+		label.font_size = 24
+		label.pixel_size = 0.005
+		label.position.y = 0.6
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		body.add_child(label)
+		add_child(body)
+
+func _collect_survival_supply(target: Node) -> void:
+	var kind := str(target.get_meta("supply_kind"))
+	if kind == "food":
+		hunger = minf(100.0, hunger + 30.0)
+	else:
+		hydration = minf(100.0, hydration + 30.0)
+	SaveManager.set_world_flag(str(target.get_meta("cache_id")), true)
+	_update_survival()
+	_set_status_message("RATIONS USED" if kind == "food" else "WATER USED")
+	target.queue_free()
+
+func _update_survival() -> void:
+	SaveManager.set_world_flag("hunger", hunger)
+	SaveManager.set_world_flag("hydration", hydration)
+	if is_instance_valid(survival_label):
+		survival_label.text = "FOOD %d%%  |  WATER %d%%" % [int(hunger), int(hydration)]
