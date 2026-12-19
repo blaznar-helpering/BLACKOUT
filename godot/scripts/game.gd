@@ -23,6 +23,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_facility_map()
 	_build_spawn_console()
+	_build_spawn_rear_hub()
 	_spawn_player()
 	_build_chapter_objectives()
 	mobile_controls = _is_mobile_device()
@@ -48,7 +49,7 @@ func _process(delta: float) -> void:
 func _is_mobile_device() -> bool:
 	var platform := OS.get_name().to_lower()
 	var display := DisplayServer.get_name().to_lower()
-	return platform == "android" or platform == "ios" or display == "android" or display == "ios" or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+	return platform in ["android", "ios"] or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -61,7 +62,6 @@ func _build_environment() -> void:
 	environment.ambient_light_energy = 0.55 * brightness
 	world.environment = environment
 	add_child(world)
-
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -25, 0)
 	sun.light_energy = 0.18
@@ -96,90 +96,12 @@ func _add_box(parent: Node3D, label: String, size: Vector3, position: Vector3, m
 		body.add_child(shape_node)
 		parent.add_child(body)
 
-func _build_corridor() -> void:
-	var concrete := _material(Color(0.12, 0.16, 0.18), 0.18, 0.82)
-	var dark_metal := _material(Color(0.035, 0.055, 0.065), 0.65, 0.42)
-	var trim := _material(Color(0.12, 0.23, 0.25), 0.5, 0.38)
-	var cyan := _material(Color(0.08, 0.65, 0.72), 0.25, 0.3, Color(0.02, 0.65, 0.75))
-	_add_box(self, "Floor", Vector3(8, 0.3, 64), Vector3(0, -0.2, -28), concrete, true)
-	_add_box(self, "Ceiling", Vector3(8, 0.3, 64), Vector3(0, 4.8, -28), dark_metal, true)
-	_add_box(self, "LeftWall", Vector3(0.3, 5, 64), Vector3(-4, 2.3, -28), concrete, true)
-	_add_box(self, "RightWall", Vector3(0.3, 5, 64), Vector3(4, 2.3, -28), concrete, true)
-	for index in range(16):
-		var z := -index * 4.0 - 2.0
-		_add_box(self, "WallRibL_%02d" % index, Vector3(0.22, 4.8, 0.32), Vector3(-3.78, 2.25, z), trim)
-		_add_box(self, "WallRibR_%02d" % index, Vector3(0.22, 4.8, 0.32), Vector3(3.78, 2.25, z), trim)
-		_add_box(self, "CeilingPanel_%02d" % index, Vector3(2.2, 0.12, 1.5), Vector3(0, 4.58, z), dark_metal)
-		_add_box(self, "LightStrip_%02d" % index, Vector3(0.08, 0.05, 1.8), Vector3(-3.58, 3.7, z), cyan)
-		_add_box(self, "LightStripR_%02d" % index, Vector3(0.08, 0.05, 1.8), Vector3(3.58, 3.7, z), cyan)
-	_add_box(self, "Bulkhead", Vector3(3.0, 3.8, 0.35), Vector3(0, 1.8, -58), dark_metal)
-	_add_box(self, "BulkheadStatus", Vector3(2.3, 0.08, 0.08), Vector3(0, 3.2, -57.78), cyan)
-
-	var preset := SaveManager.get_graphics_preset()
-	var light_positions: Array[float] = [-8.0, -16.0, -24.0, -32.0, -40.0, -48.0]
-	var light_count := 2 if preset == "Battery Saver" else (6 if preset == "Ultra" else (4 if preset == "High" else 3))
-	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	for index in range(light_count):
-		var z: float = light_positions[index]
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(0, 3.8, z)
-		lamp.light_color = Color(0.12, 0.72, 0.78)
-		lamp.light_energy = 0.65 * brightness
-		lamp.omni_range = 8.0
-		lamp.shadow_enabled = false
-		add_child(lamp)
-
 func _build_facility_map() -> void:
 	var facility := Node3D.new()
 	facility.name = "FacilityMap"
 	add_child(facility)
 	facility.set_script(FACILITY_MAP_SCRIPT)
 	facility.call("build", SURFACE_SHADER, SaveManager.get_graphics_preset(), float(SaveManager.get_setting("brightness", 1.0)))
-
-func _spawn_player() -> void:
-	player = PLAYER_SCENE.instantiate()
-	add_child(player)
-	var data := SaveManager.load_game()
-	if not data.is_empty():
-		player.position = Vector3(
-			float(data.get("position_x", 0.0)),
-			float(data.get("position_y", 0.0)),
-			float(data.get("position_z", 0.0))
-		)
-	else:
-		player.position = Vector3(0, 0, 0)
-
-func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 18)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.01, 0.025, 0.035, 0.78)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
-	layer.add_child(panel)
-	var hud_stack := VBoxContainer.new()
-	hud_stack.add_theme_constant_override("separation", 5)
-	panel.add_child(hud_stack)
-	hud_label = Label.new()
-	if mobile_controls:
-		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
-	else:
-		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nWASD / ARROWS: MOVE     ESC: PAUSE"
-	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
-	hud_stack.add_child(hud_label)
-	objective_label = Label.new()
-	objective_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
-	hud_stack.add_child(objective_label)
-	status_message_label = Label.new()
-	status_message_label.add_theme_color_override("font_color", Color(0.76, 0.92, 0.94))
-	hud_stack.add_child(status_message_label)
-
-	if mobile_controls:
-		_build_mobile_controls(layer)
-	_build_inventory_hud(layer)
-
 
 func _build_spawn_console() -> void:
 	var console := StaticBody3D.new()
@@ -206,6 +128,128 @@ func _build_spawn_console() -> void:
 	lamp.light_energy = 0.55
 	lamp.omni_range = 4.0
 	add_child(lamp)
+
+func _build_spawn_rear_hub() -> void:
+	# Extend the intake side of spawn into a complete, walkable arrival hall.
+	var floor_mat := _material(Color(0.075, 0.105, 0.12), 0.32, 0.5)
+	var wall_mat := _material(Color(0.095, 0.13, 0.145), 0.25, 0.78)
+	var metal := _material(Color(0.025, 0.042, 0.052), 0.7, 0.32)
+	var glow := _material(Color(0.035, 0.34, 0.39), 0.25, 0.25, Color(0.02, 0.5, 0.58))
+	_add_box(self, "RearHubFloor", Vector3(8.0, 0.32, 28.0), Vector3(0, -0.2, 22.0), floor_mat, true)
+	_add_box(self, "RearHubCeiling", Vector3(8.0, 0.28, 28.0), Vector3(0, 4.72, 22.0), metal)
+	_add_box(self, "RearHubLeftWall", Vector3(0.3, 5.0, 28.0), Vector3(-4.0, 2.3, 22.0), wall_mat, true)
+	_add_box(self, "RearHubRightWall", Vector3(0.3, 5.0, 28.0), Vector3(4.0, 2.3, 22.0), wall_mat, true)
+	_add_box(self, "RearHubBackWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, 36.0), wall_mat, true)
+	_add_box(self, "RearHubBulkheadFrame", Vector3(3.8, 4.2, 0.35), Vector3(0, 2.1, 35.6), metal)
+	_add_box(self, "RearHubDoorGlow", Vector3(2.8, 0.08, 0.08), Vector3(0, 3.6, 35.38), glow)
+	for i in range(7):
+		var z := 10.0 + i * 4.0
+		_add_box(self, "RearHubCeilingRib_%d" % i, Vector3(7.7, 0.12, 0.22), Vector3(0, 4.48, z), metal)
+		_add_box(self, "RearHubFloorLight_%d" % i, Vector3(0.12, 0.035, 2.2), Vector3(-3.55, 0.0, z), glow)
+		_add_box(self, "RearHubFloorLightR_%d" % i, Vector3(0.12, 0.035, 2.2), Vector3(3.55, 0.0, z), glow)
+	for i in range(3):
+		var pillar_z := 13.0 + i * 8.0
+		_add_box(self, "RearHubPillarL_%d" % i, Vector3(0.48, 4.6, 0.6), Vector3(-3.55, 2.2, pillar_z), metal)
+		_add_box(self, "RearHubPillarR_%d" % i, Vector3(0.48, 4.6, 0.6), Vector3(3.55, 2.2, pillar_z), metal)
+	var alarm := OmniLight3D.new()
+	alarm.name = "RearHubAlarm"
+	alarm.position = Vector3(0, 3.8, 28.0)
+	alarm.light_color = Color(0.9, 0.08, 0.035)
+	alarm.light_energy = 0.0
+	alarm.omni_range = 10.0
+	add_child(alarm)
+
+func _spawn_player() -> void:
+	player = PLAYER_SCENE.instantiate()
+	add_child(player)
+	var data := SaveManager.load_game()
+	var spawn := Vector3(0, 0, 0)
+	if not data.is_empty():
+		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
+		# Recover safely if an older save stored a position outside the built level.
+		if absf(saved.x) <= 3.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -64.0 and saved.z <= 32.0:
+			spawn = saved
+	player.position = spawn
+	if data.is_empty() or spawn == Vector3.ZERO:
+		SaveManager.save_player_position(spawn)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "GameHUD"
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 18)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.01, 0.025, 0.035, 0.78)
+	style.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", style)
+	layer.add_child(panel)
+	var hud_stack := VBoxContainer.new()
+	hud_stack.add_theme_constant_override("separation", 5)
+	panel.add_child(hud_stack)
+	hud_label = Label.new()
+	if mobile_controls:
+		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
+	else:
+		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nWASD / ARROWS: MOVE     ESC: PAUSE"
+	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
+	hud_stack.add_child(hud_label)
+	objective_label = Label.new()
+	objective_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
+	hud_stack.add_child(objective_label)
+	status_message_label = Label.new()
+	status_message_label.add_theme_color_override("font_color", Color(0.76, 0.92, 0.94))
+	hud_stack.add_child(status_message_label)
+	if mobile_controls:
+		_build_mobile_controls(layer)
+	_build_inventory_hud(layer)
+
+func _build_mobile_controls(layer: CanvasLayer) -> void:
+	var joystick := preload("res://scripts/touch_joystick.gd").new()
+	joystick.name = "MobileMoveJoystick"
+	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.position = Vector2(28, -190)
+	joystick.size = Vector2(164, 164)
+	joystick.custom_minimum_size = Vector2(164, 164)
+	joystick.z_index = 100
+	joystick.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(joystick)
+
+	var jump_button := Button.new()
+	jump_button.name = "MobileJumpButton"
+	jump_button.text = "JUMP"
+	jump_button.custom_minimum_size = Vector2(104, 76)
+	jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	jump_button.position = Vector2(-132, -112)
+	jump_button.size = Vector2(104, 76)
+	jump_button.z_index = 100
+	layer.add_child(jump_button)
+	jump_button.pressed.connect(func() -> void:
+		if is_instance_valid(player) and not paused and (not is_instance_valid(inventory_panel) or not inventory_panel.visible):
+			player.set("jump_requested", true)
+	)
+
+	var use_button := Button.new()
+	use_button.name = "MobileUseButton"
+	use_button.text = "USE"
+	use_button.custom_minimum_size = Vector2(104, 64)
+	use_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	use_button.position = Vector2(-132, -198)
+	use_button.size = Vector2(104, 64)
+	use_button.z_index = 100
+	layer.add_child(use_button)
+	use_button.pressed.connect(_use_focused_object)
+
+	var pause_button := Button.new()
+	pause_button.name = "MobilePauseButton"
+	pause_button.text = "Ⅱ"
+	pause_button.custom_minimum_size = Vector2(58, 52)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pause_button.position = Vector2(-76, 18)
+	pause_button.size = Vector2(58, 52)
+	pause_button.z_index = 100
+	layer.add_child(pause_button)
+	pause_button.pressed.connect(_open_pause_menu)
 
 func _use_focused_object() -> void:
 	if paused or not is_instance_valid(player):
@@ -254,7 +298,6 @@ func _build_chapter_objectives() -> void:
 		pickup.add_child(glow)
 		add_child(pickup)
 		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
-
 	var exit_zone := Area3D.new()
 	exit_zone.name = "ChapterExitTrigger"
 	exit_zone.position = Vector3(0.0, 1.0, -60.0)
@@ -267,7 +310,6 @@ func _build_chapter_objectives() -> void:
 	exit_zone.add_child(exit_shape)
 	add_child(exit_zone)
 	exit_zone.body_entered.connect(_on_exit_body_entered)
-
 	var terminal := MeshInstance3D.new()
 	terminal.name = "ExitAccessTerminal"
 	var terminal_mesh := BoxMesh.new()
@@ -323,64 +365,6 @@ func _set_status_message(message: String) -> void:
 	if is_instance_valid(status_message_label):
 		status_message_label.text = message
 		status_message_time = 4.0
-
-
-func _build_mobile_controls(layer: CanvasLayer) -> void:
-	var joystick := preload("res://scripts/touch_joystick.gd").new()
-	layer.add_child(joystick)
-	joystick.anchor_top = 1.0
-	joystick.anchor_bottom = 1.0
-	joystick.offset_left = 24
-	joystick.offset_right = 180
-	joystick.offset_top = -180
-	joystick.offset_bottom = -24
-	joystick.custom_minimum_size = Vector2(156, 156)
-	joystick.z_index = 20
-
-	var jump_button := Button.new()
-	jump_button.text = "JUMP"
-	jump_button.custom_minimum_size = Vector2(92, 76)
-	jump_button.z_index = 20
-	layer.add_child(jump_button)
-	jump_button.anchor_left = 1.0
-	jump_button.anchor_right = 1.0
-	jump_button.anchor_top = 1.0
-	jump_button.anchor_bottom = 1.0
-	jump_button.offset_left = -116
-	jump_button.offset_right = -24
-	jump_button.offset_top = -110
-	jump_button.offset_bottom = -24
-	jump_button.pressed.connect(func() -> void:
-		if is_instance_valid(player) and not paused and (not is_instance_valid(inventory_panel) or not inventory_panel.visible):
-			player.set("jump_requested", true)
-	)
-
-	var use_button := Button.new()
-	use_button.text = "USE"
-	use_button.custom_minimum_size = Vector2(92, 64)
-	use_button.z_index = 20
-	layer.add_child(use_button)
-	use_button.anchor_left = 1.0
-	use_button.anchor_right = 1.0
-	use_button.anchor_top = 1.0
-	use_button.anchor_bottom = 1.0
-	use_button.offset_left = -116
-	use_button.offset_right = -24
-	use_button.offset_top = -190
-	use_button.offset_bottom = -122
-	use_button.pressed.connect(_use_focused_object)
-
-	var pause_button := Button.new()
-	pause_button.text = "Ⅱ"
-	pause_button.custom_minimum_size = Vector2(58, 52)
-	layer.add_child(pause_button)
-	pause_button.anchor_left = 1.0
-	pause_button.anchor_right = 1.0
-	pause_button.offset_left = -76
-	pause_button.offset_right = -18
-	pause_button.offset_top = 18
-	pause_button.offset_bottom = 70
-	pause_button.pressed.connect(_open_pause_menu)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -439,7 +423,8 @@ func _close_pause_menu() -> void:
 		pause_layer.queue_free()
 	paused = false
 	get_tree().paused = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	if not mobile_controls:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _return_to_menu() -> void:
 	if is_instance_valid(player):
@@ -456,31 +441,46 @@ func _play_intro() -> void:
 	player.set_physics_process(false)
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
-	var layer := CanvasLayer.new()
-	layer.layer = 10
-	add_child(layer)
-	var overlay := ColorRect.new()
-	overlay.color = Color(0.01, 0.02, 0.03, 1.0)
-	layer.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cutscene_camera := Camera3D.new()
+	cutscene_camera.name = "IntroCinematicCamera"
+	cutscene_camera.fov = 72.0
+	cutscene_camera.position = Vector3(0.0, 2.65, 15.5)
+	add_child(cutscene_camera)
+	cutscene_camera.look_at(Vector3(0.0, 1.55, 0.0), Vector3.UP)
+	cutscene_camera.current = true
+	var alarm := get_node_or_null("RearHubAlarm") as OmniLight3D
+	var overlay_layer := CanvasLayer.new()
+	overlay_layer.layer = 10
+	add_child(overlay_layer)
+	var fade := ColorRect.new()
+	fade.color = Color(0.0, 0.0, 0.0, 1.0)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_layer.add_child(fade)
 	var caption := Label.new()
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	overlay.add_child(caption)
+	caption.add_theme_font_size_override("font_size", 22)
+	caption.add_theme_color_override("font_color", Color(0.72, 0.93, 0.94))
 	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	caption.add_theme_font_size_override("font_size", 28)
-	caption.text = "BLACKOUT\nTHE INCIDENT"
+	overlay_layer.add_child(caption)
 	var tween := create_tween()
-	tween.tween_interval(1.8)
-	tween.tween_callback(func() -> void: caption.text = "MIDNIGHT  //  A routine trip home")
-	tween.tween_interval(2.2)
-	tween.tween_callback(func() -> void: caption.text = "A sudden impact. Everything goes dark.")
-	tween.tween_interval(2.2)
+	tween.tween_property(fade, "color:a", 0.0, 1.4)
 	tween.tween_callback(func() -> void: caption.text = "CHAPTER 01  //  THE INCIDENT")
-	tween.tween_interval(1.6)
-	tween.tween_property(overlay, "modulate:a", 0.0, 0.8)
+	tween.tween_interval(0.7)
+	tween.tween_property(cutscene_camera, "position", Vector3(0.0, 2.15, 8.0), 4.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(cutscene_camera, "fov", 82.0, 4.2)
+	if is_instance_valid(alarm):
+		tween.parallel().tween_property(alarm, "light_energy", 1.8, 0.35)
+		tween.tween_property(alarm, "light_energy", 0.12, 0.3)
+		tween.tween_property(alarm, "light_energy", 1.6, 0.25)
+		tween.tween_property(alarm, "light_energy", 0.18, 0.4)
+	tween.tween_callback(func() -> void: caption.text = "RECOVERY BAY  //  SYSTEMS UNSTABLE")
+	tween.tween_interval(1.0)
+	tween.tween_property(fade, "color:a", 1.0, 0.65)
 	tween.tween_callback(func() -> void:
-		layer.queue_free()
+		cutscene_camera.current = false
+		cutscene_camera.queue_free()
+		overlay_layer.queue_free()
 		player.set_physics_process(true)
 		player.set_process_input(true)
 		player.set_process_unhandled_input(true)
@@ -532,7 +532,6 @@ func _build_inventory_hud(layer: CanvasLayer) -> void:
 	_populate_inventory_panel()
 	inventory_panel.hide()
 
-
 func _populate_inventory_panel() -> void:
 	if not is_instance_valid(inventory_panel) or inventory_panel.get_child_count() == 0:
 		return
@@ -564,7 +563,6 @@ func _populate_inventory_panel() -> void:
 func _refresh_inventory_panel() -> void:
 	if is_instance_valid(inventory_panel):
 		_populate_inventory_panel()
-
 
 func _select_slot(index: int) -> void:
 	selected_slot = clampi(index, 0, 4)
