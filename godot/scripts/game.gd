@@ -295,10 +295,12 @@ func _build_hud() -> void:
 	hud_stack.add_theme_constant_override("separation", 5)
 	panel.add_child(hud_stack)
 	hud_label = Label.new()
+	var chapter_number := int(SaveManager.current_save.get("chapter", 1))
+	var chapter_title := "CHAPTER 02  //  THE OUTSIDE" if chapter_number >= 2 else "CHAPTER 01  //  THE INCIDENT"
 	if mobile_controls:
-		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
+		hud_label.text = chapter_title + "\\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
 	else:
-		hud_label.text = "CHAPTER 01  //  THE INCIDENT\nWASD / ARROWS: MOVE     ESC: PAUSE"
+		hud_label.text = chapter_title + "\\nWASD / ARROWS: MOVE     ESC: PAUSE"
 	hud_label.add_theme_color_override("font_color", Color(0.82, 0.79, 0.70))
 	hud_stack.add_child(hud_label)
 	objective_label = Label.new()
