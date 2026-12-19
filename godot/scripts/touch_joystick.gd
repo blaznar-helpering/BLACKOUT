@@ -7,7 +7,7 @@ const RADIUS := 62.0
 func _ready() -> void:
 	add_to_group("touch_joystick")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	visible = OS.get_name() == "Android" or OS.get_name() == "iOS" or DisplayServer.is_touchscreen_available()
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or get_tree().paused:
