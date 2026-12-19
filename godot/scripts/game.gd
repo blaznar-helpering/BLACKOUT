@@ -7,6 +7,10 @@ var hud_label: Label
 var pause_layer: Control
 var paused := false
 var autosave_elapsed := 0.0
+var inventory_panel: PanelContainer
+var hotbar: HBoxContainer
+var selected_slot := 0
+var mobile_controls := false
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -14,6 +18,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_corridor()
 	_spawn_player()
+	mobile_controls = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	_build_hud()
 	SaveManager.apply_frame_limit()
 	if bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
@@ -135,6 +140,11 @@ func _build_hud() -> void:
 	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
 	panel.add_child(hud_label)
 
+	if mobile_controls:
+		_build_mobile_controls(layer)
+	_build_inventory_hud(layer)
+
+func _build_mobile_controls(layer: CanvasLayer) -> void:
 	var joystick := preload("res://scripts/touch_joystick.gd").new()
 	layer.add_child(joystick)
 	joystick.anchor_top = 1.0
@@ -144,6 +154,21 @@ func _build_hud() -> void:
 	joystick.offset_top = -180
 	joystick.offset_bottom = -24
 
+	var jump_button := Button.new()
+	jump_button.text = "JUMP"
+	layer.add_child(jump_button)
+	jump_button.anchor_left = 1.0
+	jump_button.anchor_right = 1.0
+	jump_button.anchor_top = 1.0
+	jump_button.anchor_bottom = 1.0
+	jump_button.offset_left = -116
+	jump_button.offset_right = -24
+	jump_button.offset_top = -110
+	jump_button.offset_bottom = -24
+	jump_button.pressed.connect(func() -> void:
+		if is_instance_valid(player) and not paused and not inventory_panel.visible:
+			player.set("jump_requested", true)
+	)
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.custom_minimum_size = Vector2(58, 52)
@@ -157,6 +182,12 @@ func _build_hud() -> void:
 	pause_button.pressed.connect(_open_pause_menu)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_I or event.keycode == KEY_TAB:
+			_toggle_inventory()
+			return
+		if event.keycode >= KEY_1 and event.keycode <= KEY_5:
+			_select_slot(event.keycode - KEY_1)
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if not paused:
 			_open_pause_menu()
@@ -254,3 +285,88 @@ func _play_intro() -> void:
 		player.set_process_unhandled_input(true)
 		SaveManager.set_world_flag("play_intro", false)
 	)
+
+func _build_inventory_hud(layer: CanvasLayer) -> void:
+	hotbar = HBoxContainer.new()
+	layer.add_child(hotbar)
+	hotbar.anchor_left = 0.5
+	hotbar.anchor_right = 0.5
+	hotbar.anchor_top = 1.0
+	hotbar.anchor_bottom = 1.0
+	hotbar.offset_left = -150
+	hotbar.offset_right = 150
+	hotbar.offset_top = -62
+	hotbar.offset_bottom = -14
+	for i in range(5):
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(54, 44)
+		button.pressed.connect(_select_slot.bind(i))
+		hotbar.add_child(button)
+	_select_slot(0)
+	var open_button := Button.new()
+	open_button.text = "INVENTORY" if mobile_controls else "INVENTORY [I]"
+	layer.add_child(open_button)
+	open_button.anchor_left = 1.0
+	open_button.anchor_right = 1.0
+	open_button.offset_left = -150
+	open_button.offset_right = -18
+	open_button.offset_top = 78
+	open_button.offset_bottom = 122
+	open_button.pressed.connect(_toggle_inventory)
+	inventory_panel = PanelContainer.new()
+	layer.add_child(inventory_panel)
+	inventory_panel.anchor_left = 0.5
+	inventory_panel.anchor_right = 0.5
+	inventory_panel.anchor_top = 0.5
+	inventory_panel.anchor_bottom = 0.5
+	inventory_panel.offset_left = -155
+	inventory_panel.offset_right = 155
+	inventory_panel.offset_top = -110
+	inventory_panel.offset_bottom = 110
+	var stack := VBoxContainer.new()
+	inventory_panel.add_child(stack)
+	var heading := Label.new()
+	heading.text = "INVENTORY"
+	stack.add_child(heading)
+	var items: Dictionary = SaveManager.current_save.get("inventory", {})
+	if items.is_empty():
+		var empty := Label.new()
+		empty.text = "No items collected yet."
+		stack.add_child(empty)
+	else:
+		for item in items:
+			var label := Label.new()
+			label.text = "%s  x%s" % [item, items[item]]
+			stack.add_child(label)
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(_toggle_inventory)
+	stack.add_child(close)
+	inventory_panel.hide()
+
+func _select_slot(index: int) -> void:
+	selected_slot = clampi(index, 0, 4)
+	for i in range(hotbar.get_child_count()):
+		var button := hotbar.get_child(i) as Button
+		button.text = "%d%s" % [i + 1, " *" if i == selected_slot else ""]
+		button.button_pressed = i == selected_slot
+		button.toggle_mode = true
+
+func _toggle_inventory() -> void:
+	if paused or not is_instance_valid(inventory_panel):
+		return
+	inventory_panel.visible = not inventory_panel.visible
+	if inventory_panel.visible:
+		var joystick := get_tree().get_first_node_in_group("touch_joystick")
+		if is_instance_valid(joystick):
+			joystick.call("_reset")
+		player.set_physics_process(false)
+		player.set_process_input(false)
+		player.set_process_unhandled_input(false)
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	else:
+		player.set_physics_process(true)
+		player.set_process_input(true)
+		player.set_process_unhandled_input(true)
+		if not mobile_controls:
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
