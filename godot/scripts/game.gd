@@ -36,6 +36,7 @@ func _ready() -> void:
 	# Establish the camera and HUD before constructing the expensive procedural map.
 	# This also leaves a visible diagnostic if world construction fails.
 	_spawn_player()
+	player.process_mode = Node.PROCESS_MODE_DISABLED
 	mobile_controls = _is_mobile_device()
 	_build_hud()
 	_refresh_objective_hud()
@@ -47,10 +48,11 @@ func _ready() -> void:
 		_restore_structures()
 	else:
 		_build_environment()
-		_build_facility_map()
+		await _build_facility_map()
 		_build_spawn_console()
 		_build_spawn_rear_hub()
 		_build_chapter_objectives()
+	player.process_mode = Node.PROCESS_MODE_INHERIT
 	_set_status_message("WORLD READY")
 	SaveManager.apply_frame_limit()
 	# Enter gameplay directly on Android; avoid a black cinematic overlay.
@@ -136,7 +138,7 @@ func _build_facility_map() -> void:
 	facility.name = "FacilityMap"
 	add_child(facility)
 	facility.set_script(FACILITY_MAP_SCRIPT)
-	facility.call("build", SURFACE_SHADER, SaveManager.get_graphics_preset(), float(SaveManager.get_setting("brightness", 1.0)))
+	await facility.call("build", SURFACE_SHADER, SaveManager.get_graphics_preset(), float(SaveManager.get_setting("brightness", 1.0)))
 
 func _build_spawn_console() -> void:
 	var console := StaticBody3D.new()
