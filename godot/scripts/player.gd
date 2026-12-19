@@ -11,6 +11,8 @@ var jump_requested := false
 var look_touch_id := -1
 var is_mobile := false
 var sprint_requested := false
+var survival_distress := 0.0
+var survival_time := 0.0
 var stamina := 100.0
 var max_stamina := 100.0
 var sprint_speed := 7.2
@@ -142,6 +144,16 @@ func _physics_process(delta: float) -> void:
 	var direction := global_transform.basis * Vector3(input_vector.x, 0, input_vector.y)
 	var wants_sprint := (Input.is_action_pressed("sprint") or sprint_requested) and input_vector.length() > 0.1 and stamina > 0.0
 	var current_speed := sprint_speed if wants_sprint else walk_speed
+	if survival_distress > 0.0:
+		survival_time += delta
+		current_speed *= lerpf(1.0, 0.35, survival_distress)
+		if is_instance_valid(camera):
+			camera.rotation.z = sin(survival_time * 5.0) * 0.12 * survival_distress
+			camera.h_offset = sin(survival_time * 3.5) * 0.08 * survival_distress
+	else:
+		if is_instance_valid(camera):
+			camera.rotation.z = 0.0
+			camera.h_offset = 0.0
 	if wants_sprint:
 		stamina = maxf(0.0, stamina - stamina_drain * delta)
 	else:
