@@ -11,7 +11,13 @@ func _ready() -> void:
 	set_process_input(true)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not event.pressed and event.index == touch_id:
+		# Release must clear the captured finger even if the game was paused meanwhile.
+		_reset()
+		return
 	if not is_visible_in_tree() or get_tree().paused:
+		if get_tree().paused:
+			_reset()
 		return
 	if event is InputEventScreenTouch:
 		var local_event := make_input_local(event) as InputEventScreenTouch
@@ -19,8 +25,6 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and touch_id == -1 and Rect2(Vector2.ZERO, size).has_point(local_pos):
 			touch_id = event.index
 			_update_stick(local_pos)
-		elif not event.pressed and event.index == touch_id:
-			_reset()
 	elif event is InputEventScreenDrag and event.index == touch_id:
 		var local_event := make_input_local(event) as InputEventScreenDrag
 		_update_stick(local_event.position)
