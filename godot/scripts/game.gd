@@ -200,9 +200,10 @@ func _build_hud() -> void:
 	status_message_label = Label.new()
 	status_message_label.add_theme_color_override("font_color", Color(0.76, 0.92, 0.94))
 	hud_stack.add_child(status_message_label)
+	_build_inventory_hud(layer)
+	# Add touch controls last so they render above every other HUD element.
 	if mobile_controls:
 		_build_mobile_controls(layer)
-	_build_inventory_hud(layer)
 
 func _build_mobile_controls(layer: CanvasLayer) -> void:
 	var joystick := preload("res://scripts/touch_joystick.gd").new()
@@ -437,18 +438,55 @@ func _notification(what: int) -> void:
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and is_instance_valid(player):
 		SaveManager.save_player_position(player.global_position)
 
+func _build_grocery_intro_set() -> Node3D:
+	var grocery := Node3D.new()
+	grocery.name = "GroceryStoreIntroSet"
+	grocery.position = Vector3(0, 0, 100)
+	add_child(grocery)
+	var floor_mat := _material(Color(0.22, 0.24, 0.22), 0.0, 0.92)
+	var wall_mat := _material(Color(0.72, 0.69, 0.59), 0.0, 0.9)
+	var shelf_mat := _material(Color(0.12, 0.15, 0.16), 0.55, 0.55)
+	var sign_mat := _material(Color(0.08, 0.3, 0.18), 0.1, 0.5, Color(0.02, 0.12, 0.04))
+	_add_box(grocery, "StoreFloor", Vector3(18, 0.35, 24), Vector3(0, -0.2, 0), floor_mat)
+	_add_box(grocery, "StoreBackWall", Vector3(18, 5, 0.3), Vector3(0, 2.3, -12), wall_mat)
+	_add_box(grocery, "StoreLeftWall", Vector3(0.3, 5, 24), Vector3(-9, 2.3, 0), wall_mat)
+	_add_box(grocery, "StoreRightWall", Vector3(0.3, 5, 24), Vector3(9, 2.3, 0), wall_mat)
+	_add_box(grocery, "StoreCeiling", Vector3(18, 0.25, 24), Vector3(0, 4.8, 0), wall_mat)
+	_add_box(grocery, "GroceryStoreSign", Vector3(7.0, 0.8, 0.18), Vector3(0, 4.05, -11.7), sign_mat)
+	var colors: Array[Color] = [Color(0.7, 0.12, 0.08), Color(0.9, 0.58, 0.08), Color(0.12, 0.48, 0.22), Color(0.12, 0.28, 0.72), Color(0.72, 0.68, 0.48)]
+	for aisle in range(3):
+		var x := -5.2 + aisle * 5.2
+		_add_box(grocery, "AisleShelf_%d" % aisle, Vector3(2.4, 2.2, 10.5), Vector3(x, 1.1, -1.2), shelf_mat)
+		for shelf_level in range(4):
+			_add_box(grocery, "ShelfBoard_%d_%d" % [aisle, shelf_level], Vector3(2.55, 0.08, 10.8), Vector3(x, 0.35 + shelf_level * 0.55, -1.2), shelf_mat)
+			for product_index in range(7):
+				var product_mat := _material(colors[(aisle + shelf_level + product_index) % colors.size()], 0.0, 0.65)
+				var product_x := x - 0.88 + (product_index % 4) * 0.55
+				var product_z := -5.0 + float(product_index / 4) * 2.2
+				_add_box(grocery, "GroceryProduct_%d_%d_%d" % [aisle, shelf_level, product_index], Vector3(0.38, 0.38, 0.42), Vector3(product_x, 0.62 + shelf_level * 0.55, product_z), product_mat)
+	_add_box(grocery, "CheckoutCounter", Vector3(3.6, 1.1, 1.4), Vector3(5.8, 0.55, 7.8), shelf_mat)
+	_add_box(grocery, "CheckoutDisplay", Vector3(0.9, 0.6, 0.12), Vector3(5.8, 1.45, 7.0), sign_mat)
+	for light_x in [-6.0, 0.0, 6.0]:
+		var light := OmniLight3D.new()
+		light.position = Vector3(light_x, 4.35, 0)
+		light.light_color = Color(0.88, 0.92, 0.82)
+		light.light_energy = 1.25
+		light.omni_range = 12.0
+		grocery.add_child(light)
+	return grocery
+
 func _play_intro() -> void:
 	player.set_physics_process(false)
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
+	var grocery := _build_grocery_intro_set()
 	var cutscene_camera := Camera3D.new()
 	cutscene_camera.name = "IntroCinematicCamera"
 	cutscene_camera.fov = 72.0
-	cutscene_camera.position = Vector3(0.0, 2.65, 15.5)
+	cutscene_camera.position = Vector3(0.0, 2.65, 115.5)
 	add_child(cutscene_camera)
-	cutscene_camera.look_at(Vector3(0.0, 1.55, 0.0), Vector3.UP)
+	cutscene_camera.look_at(Vector3(0.0, 1.5, 100.0), Vector3.UP)
 	cutscene_camera.current = true
-	var alarm := get_node_or_null("RearHubAlarm") as OmniLight3D
 	var overlay_layer := CanvasLayer.new()
 	overlay_layer.layer = 10
 	add_child(overlay_layer)
@@ -464,17 +502,26 @@ func _play_intro() -> void:
 	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay_layer.add_child(caption)
 	var tween := create_tween()
-	tween.tween_property(fade, "color:a", 0.0, 1.4)
-	tween.tween_callback(func() -> void: caption.text = "CHAPTER 01  //  THE INCIDENT")
-	tween.tween_interval(0.7)
-	tween.tween_property(cutscene_camera, "position", Vector3(0.0, 2.15, 8.0), 4.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(cutscene_camera, "fov", 82.0, 4.2)
+	tween.tween_property(fade, "color:a", 0.0, 1.0)
+	tween.tween_callback(func() -> void: caption.text = "11:47 PM  //  LAST-MINUTE GROCERIES")
+	tween.tween_interval(1.4)
+	tween.tween_property(cutscene_camera, "position", Vector3(0.0, 2.25, 108.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: caption.text = "SOMETHING IS WRONG...")
+	tween.tween_interval(1.0)
+	tween.tween_property(fade, "color:a", 1.0, 0.8)
+	tween.tween_callback(func() -> void:
+		grocery.queue_free()
+		cutscene_camera.position = Vector3(0.0, 2.65, 15.5)
+		cutscene_camera.look_at(Vector3(0.0, 1.55, 0.0), Vector3.UP)
+		caption.text = "RECOVERY BAY  //  SYSTEMS UNSTABLE"
+	)
+	var alarm := get_node_or_null("RearHubAlarm") as OmniLight3D
+	tween.tween_property(fade, "color:a", 0.0, 1.1)
 	if is_instance_valid(alarm):
 		tween.parallel().tween_property(alarm, "light_energy", 1.8, 0.35)
 		tween.tween_property(alarm, "light_energy", 0.12, 0.3)
 		tween.tween_property(alarm, "light_energy", 1.6, 0.25)
 		tween.tween_property(alarm, "light_energy", 0.18, 0.4)
-	tween.tween_callback(func() -> void: caption.text = "RECOVERY BAY  //  SYSTEMS UNSTABLE")
 	tween.tween_interval(1.0)
 	tween.tween_property(fade, "color:a", 1.0, 0.65)
 	tween.tween_callback(func() -> void:
