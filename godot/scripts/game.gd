@@ -20,7 +20,8 @@ func _build_environment() -> void:
 	environment.background_color = Color(0.008, 0.014, 0.022)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.30, 0.42, 0.48)
-	environment.ambient_light_energy = 0.55
+	var brightness := float(SaveManager.get_setting("brightness", 1.0))
+	environment.ambient_light_energy = 0.55 * brightness
 	world.environment = environment
 	add_child(world)
 
@@ -79,11 +80,16 @@ func _build_corridor() -> void:
 	_add_box(self, "Bulkhead", Vector3(3.0, 3.8, 0.35), Vector3(0, 1.8, -58), dark_metal)
 	_add_box(self, "BulkheadStatus", Vector3(2.3, 0.08, 0.08), Vector3(0, 3.2, -57.78), cyan)
 
-	for z in [-8.0, -20.0, -32.0, -44.0]:
+	var preset := SaveManager.get_graphics_preset()
+	var light_positions: Array[float] = [-8.0, -20.0, -32.0, -44.0]
+	var light_count := 2 if preset == "Battery Saver" else (4 if preset == "High" else 3)
+	var brightness := float(SaveManager.get_setting("brightness", 1.0))
+	for index in range(light_count):
+		var z: float = light_positions[index]
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0, 3.8, z)
 		lamp.light_color = Color(0.12, 0.72, 0.78)
-		lamp.light_energy = 0.65
+		lamp.light_energy = 0.65 * brightness
 		lamp.omni_range = 8.0
 		lamp.shadow_enabled = false
 		add_child(lamp)
@@ -115,6 +121,45 @@ func _build_hud() -> void:
 	hud_label.text = "CHAPTER 01  //  THE INCIDENT\nExplore the research facility.\nWASD / ARROWS: MOVE     ESC: PAUSE"
 	hud_label.add_theme_color_override("font_color", Color(0.68, 0.9, 0.91))
 	panel.add_child(hud_label)
+
+	var controls := GridContainer.new()
+	controls.columns = 3
+	controls.position = Vector2(22, -190)
+	controls.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	controls.add_theme_constant_override("h_separation", 6)
+	controls.add_theme_constant_override("v_separation", 6)
+	layer.add_child(controls)
+	_add_touch_move_button(controls, "", "")
+	_add_touch_move_button(controls, "▲", "move_forward")
+	_add_touch_move_button(controls, "", "")
+	_add_touch_move_button(controls, "◀", "move_left")
+	_add_touch_move_button(controls, "▼", "move_back")
+	_add_touch_move_button(controls, "▶", "move_right")
+
+	var pause_button := Button.new()
+	pause_button.text = "Ⅱ"
+	pause_button.custom_minimum_size = Vector2(58, 52)
+	pause_button.anchor_left = 1.0
+	pause_button.anchor_right = 1.0
+	pause_button.offset_left = -76
+	pause_button.offset_right = -18
+	pause_button.offset_top = 18
+	pause_button.offset_bottom = 70
+	pause_button.pressed.connect(_open_pause_menu)
+	layer.add_child(pause_button)
+
+func _add_touch_move_button(parent: GridContainer, label_text: String, action_name: String) -> void:
+	var button := Button.new()
+	button.text = label_text
+	button.custom_minimum_size = Vector2(58, 54)
+	button.focus_mode = Control.FOCUS_NONE
+	button.modulate = Color(1, 1, 1, 0.78)
+	if action_name.is_empty():
+		button.disabled = true
+	else:
+		button.button_down.connect(func() -> void: Input.action_press(action_name))
+		button.button_up.connect(func() -> void: Input.action_release(action_name))
+	parent.add_child(button)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
