@@ -59,7 +59,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := (global_transform.basis * Vector3(input_vector.x, 0, input_vector.y)).normalized()
+	var joystick := get_tree().get_first_node_in_group("touch_joystick")
+	if is_instance_valid(joystick):
+		var touch_vector: Vector2 = joystick.get("stick")
+		if touch_vector.length() > input_vector.length():
+			input_vector = touch_vector
+	var direction := global_transform.basis * Vector3(input_vector.x, 0, input_vector.y)
 	if direction.length() > 0.01:
 		velocity.x = direction.x * walk_speed
 		velocity.z = direction.z * walk_speed
