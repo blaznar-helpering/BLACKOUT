@@ -1,5 +1,10 @@
 extends CharacterBody3D
 
+signal fall_damaged(amount: float)
+var fall_start_y := 0.0
+var was_grounded := true
+var fall_tracking := false
+
 @export var walk_speed := 4.2
 @export var gravity := 18.0
 @export var jump_speed := 5.5
@@ -164,4 +169,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, walk_speed * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, walk_speed * 5.0 * delta)
+	var before_move_y := global_position.y
+	var descending := velocity.y < 0.0
 	move_and_slide()
+	if not is_on_floor():
+		if not fall_tracking:
+			fall_start_y = before_move_y
+			fall_tracking = true
+		fall_start_y = maxf(fall_start_y, global_position.y)
+	elif fall_tracking:
+		var distance := maxf(0.0, fall_start_y - global_position.y)
+		fall_tracking = false
+		if descending and distance > 3.0:
+			fall_damaged.emit(minf(100.0, (distance - 3.0) * 12.0))
