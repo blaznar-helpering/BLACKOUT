@@ -99,38 +99,7 @@ jobs:
             echo "BLACKOUT_SIGNING_MODE=release" >> "$GITHUB_ENV"
           else
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-            python3 - <<'PY'
-            from pathlib import Path
-            import re
-            path = Path("godot/export_presets.cfg")
-            text = path.read_text()
-            value = str(Path.home() / ".android/debug.keystore")
-            text, count = re.subn(r'(?m)^keystore/debug=.*
-      - name: Import and validate Godot project
-        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
-
-      - name: Export native Godot tester APK
-        run: |
-          if [[ "$BLACKOUT_SIGNING_MODE" == "release" ]]; then
-            ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-release "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
-          else
-            ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-debug "Android Tester" "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
-          fi
-          test -s "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
-          file "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
-
-      - name: Upload tester build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: BLACKOUT-Tester-Godot
-          path: ${{ runner.temp }}/BLACKOUT-Tester-Godot.apk
-          if-no-files-found: error
-          retention-days: 30
-, 'keystore/debug="' + value + '"', text, count=1)
-            if count != 1:
-                raise SystemExit("Could not configure Android debug keystore path")
-            path.write_text(text)
-            PY
+            sed -i "s|^keystore/debug=.*|keystore/debug=\\"$HOME/.android/debug.keystore\\"|" godot/export_presets.cfg
             echo "BLACKOUT_SIGNING_MODE=debug" >> "$GITHUB_ENV"
             echo "::notice::Using an ephemeral debug signing key. This tester APK may require uninstalling the previous tester before installation."
           fi
