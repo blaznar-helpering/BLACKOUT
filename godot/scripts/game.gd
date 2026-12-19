@@ -23,11 +23,18 @@ func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
 	_build_environment()
-	_build_facility_map()
-	_build_spawn_console()
-	_build_spawn_rear_hub()
+	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	if chapter >= 2:
+		_build_chapter_two_world()
+	else:
+		_build_facility_map()
+		_build_spawn_console()
+		_build_spawn_rear_hub()
 	_spawn_player()
-	_build_chapter_objectives()
+	if chapter >= 2:
+		_build_chapter_two_objectives()
+	else:
+		_build_chapter_objectives()
 	mobile_controls = _is_mobile_device()
 	_build_hud()
 	_refresh_objective_hud()
@@ -163,12 +170,108 @@ func _build_spawn_rear_hub() -> void:
 	alarm.omni_range = 10.0
 	add_child(alarm)
 
+func _build_chapter_two_world() -> void:
+	# Chapter 02: a cold wilderness valley beyond the facility perimeter.
+	var ground := _material(Color(0.075, 0.095, 0.078), 0.0, 0.98)
+	var rock := _material(Color(0.105, 0.115, 0.105), 0.12, 0.92)
+	var bark := _material(Color(0.095, 0.068, 0.045), 0.0, 0.95)
+	var foliage := _material(Color(0.035, 0.075, 0.052), 0.0, 1.0)
+	var trail := _material(Color(0.16, 0.14, 0.105), 0.0, 1.0)
+	var warm := _material(Color(0.34, 0.19, 0.075), 0.1, 0.6, Color(0.26, 0.09, 0.018))
+	_add_box(self, "ValleyGround", Vector3(100, 1.0, 180), Vector3(0, -0.65, -65), ground, true)
+	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 150), Vector3(0, -0.08, -65), trail)
+	# Tall rock walls frame a winding-feeling route and prevent wandering off-map.
+	for side in [-1.0, 1.0]:
+		for i in range(9):
+			var z := 12.0 - i * 18.0
+			var height := 10.0 + float((i * 7) % 5)
+			var cliff := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(10.0 + float(i % 3) * 3.0, height, 16.0)
+			cliff.mesh = mesh
+			cliff.position = Vector3(side * (15.0 + float(i % 2) * 2.0), height * 0.5 - 0.2, z)
+			cliff.material_override = rock
+			add_child(cliff)
+		# Tree trunks and canopies create a forest corridor.
+		for i in range(22):
+			var z := 8.0 - float(i) * 6.8
+			var x := side * (8.5 + float((i * 5) % 4) * 1.4)
+			var trunk := MeshInstance3D.new()
+			var trunk_mesh := CylinderMesh.new()
+			trunk_mesh.top_radius = 0.22
+			trunk_mesh.bottom_radius = 0.42
+			trunk_mesh.height = 5.2 + float(i % 3)
+			trunk.mesh = trunk_mesh
+			trunk.position = Vector3(x, trunk_mesh.height * 0.5 - 0.2, z)
+			trunk.material_override = bark
+			add_child(trunk)
+			var crown := MeshInstance3D.new()
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = 2.2
+			crown_mesh.height = 5.0
+			crown.mesh = crown_mesh
+			crown.position = Vector3(x, 5.0 + float(i % 2), z)
+			crown.material_override = foliage
+			add_child(crown)
+	# Distant facility floodlights fade behind the player; the route ends at the sealed hill door.
+	_add_box(self, "FacilityPerimeterWall", Vector3(18, 5, 1.0), Vector3(0, 2.0, 12.0), rock, true)
+	_add_box(self, "HillDoorFrame", Vector3(5.0, 6.0, 1.2), Vector3(0, 2.8, -143.0), bark)
+	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -143.6), darken_material())
+	_add_box(self, "DoorSeal", Vector3(2.4, 0.12, 0.12), Vector3(0, 4.3, -143.25), warm)
+	var sky := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.018, 0.026, 0.028)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.22, 0.25, 0.20)
+	env.ambient_light_energy = 0.72
+	sky.environment = env
+	add_child(sky)
+	var moon := DirectionalLight3D.new()
+	moon.rotation_degrees = Vector3(-42, -28, 0)
+	moon.light_color = Color(0.55, 0.62, 0.58)
+	moon.light_energy = 0.42
+	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
+	add_child(moon)
+
+func darken_material() -> Material:
+	return _material(Color(0.025, 0.032, 0.03), 0.55, 0.5)
+
+func _build_chapter_two_objectives() -> void:
+	var start := Label3D.new()
+	start.text = "CHAPTER 02  //  THE OUTSIDE"
+	start.font_size = 42
+	start.position = Vector3(0, 3.2, 6.0)
+	start.modulate = Color(0.86, 0.78, 0.61)
+	add_child(start)
+	var trigger := Area3D.new()
+	trigger.name = "ChapterThreeDoorTrigger"
+	trigger.position = Vector3(0, 1.0, -141.0)
+	trigger.collision_layer = 0
+	trigger.collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(5.0, 3.0, 4.0)
+	shape.shape = box
+	trigger.add_child(shape)
+	add_child(trigger)
+	trigger.body_entered.connect(_on_chapter_two_door_entered)
+
+func _on_chapter_two_door_entered(body: Node3D) -> void:
+	if body != player:
+		return
+	SaveManager.set_world_flag("chapter_2_complete", true)
+	SaveManager.set_checkpoint(2, "The Outside", "hill_door", Vector3(0, 0, -135))
+	_set_status_message("CHAPTER 02 COMPLETE — THE HILL DOOR IS SEALED")
+
 func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate()
 	add_child(player)
 	var data := SaveManager.load_game()
 	var spawn := Vector3(0, 0, 0)
-	if not data.is_empty():
+	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+		spawn = Vector3(0.0, 0.0, 0.0)
+	elif not data.is_empty():
 		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
 		# Recover safely if an older save stored a position outside the built level.
 		if absf(saved.x) <= 3.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -64.0 and saved.z <= 32.0:
@@ -378,16 +481,19 @@ func _on_exit_body_entered(body: Node3D) -> void:
 		return
 	SaveManager.set_objective_state("reach_exit", true)
 	SaveManager.set_world_flag("chapter_1_complete", true)
-	_refresh_objective_hud()
-	_set_status_message("CHAPTER 01 COMPLETE — DEMO EXIT REACHED")
+	SaveManager.set_checkpoint(2, "The Outside", "forest_entry", Vector3(0, 0, 0))
+	_set_status_message("CHAPTER 01 COMPLETE — ENTERING THE OUTSIDE")
+	get_tree().reload_current_scene()
 
 func _refresh_objective_hud() -> void:
 	if not is_instance_valid(objective_label):
 		return
 	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
-	if bool(flags.get("chapter_1_complete", false)):
-		objective_label.text = "OBJECTIVE COMPLETE  //  CHAPTER 01 DEMO"
+	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+		objective_label.text = "OBJECTIVE  //  Follow the trail to the sealed hill door"
+	elif bool(flags.get("chapter_1_complete", false)):
+		objective_label.text = "OBJECTIVE COMPLETE  //  CHAPTER 01"
 	elif int(inventory.get("security_keycard", 0)) > 0:
 		objective_label.text = "OBJECTIVE  //  Reach the exit bulkhead"
 	else:
