@@ -16,6 +16,8 @@ var equipped_slots: Array = ["", "", "", "", ""]
 var objective_label: Label
 var status_message_label: Label
 var status_message_time := 0.0
+var stamina_bar: ProgressBar
+var sprint_button: Button
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -34,6 +36,8 @@ func _ready() -> void:
 		_play_intro()
 
 func _process(delta: float) -> void:
+	if is_instance_valid(player) and is_instance_valid(stamina_bar):
+		stamina_bar.value = float(player.get("stamina"))
 	if status_message_time > 0.0:
 		status_message_time = maxf(0.0, status_message_time - delta)
 		if status_message_time == 0.0 and is_instance_valid(status_message_label):
@@ -200,6 +204,12 @@ func _build_hud() -> void:
 	status_message_label = Label.new()
 	status_message_label.add_theme_color_override("font_color", Color(0.76, 0.92, 0.94))
 	hud_stack.add_child(status_message_label)
+	stamina_bar = ProgressBar.new()
+	stamina_bar.custom_minimum_size = Vector2(190, 12)
+	stamina_bar.max_value = 100.0
+	stamina_bar.value = 100.0
+	stamina_bar.show_percentage = false
+	hud_stack.add_child(stamina_bar)
 	_build_inventory_hud(layer)
 	# Add touch controls last so they render above every other HUD element.
 	if mobile_controls:
@@ -232,6 +242,22 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 			player.set("jump_requested", true)
 	)
 
+	sprint_button = Button.new()
+	sprint_button.name = "MobileSprintButton"
+	sprint_button.text = "SPRINT"
+	sprint_button.custom_minimum_size = Vector2(112, 64)
+	sprint_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sprint_button.position = Vector2(-132, -284)
+	sprint_button.size = Vector2(112, 64)
+	sprint_button.z_index = 100
+	sprint_button.add_to_group("touch_ui")
+	layer.add_child(sprint_button)
+	sprint_button.button_down.connect(func() -> void:
+		if is_instance_valid(player): player.set("sprint_requested", true)
+	)
+	sprint_button.button_up.connect(func() -> void:
+		if is_instance_valid(player): player.set("sprint_requested", false)
+	)
 	var use_button := Button.new()
 	use_button.name = "MobileUseButton"
 	use_button.text = "USE"
@@ -295,12 +321,13 @@ func _build_chapter_objectives() -> void:
 		card.position = Vector3(0.0, 0.18, 0.0)
 		card.material_override = _material(Color(0.12, 0.68, 0.72), 0.45, 0.25, Color(0.04, 0.62, 0.7))
 		pickup.add_child(card)
-		var glow := OmniLight3D.new()
-		glow.position = Vector3(0.0, 0.65, 0.0)
-		glow.light_color = Color(0.1, 0.8, 0.88)
-		glow.light_energy = 0.55
-		glow.omni_range = 2.8
-		pickup.add_child(glow)
+		var card_label := Label3D.new()
+		card_label.text = "SECURITY"
+		card_label.font_size = 24
+		card_label.pixel_size = 0.004
+		card_label.position = Vector3(0.0, 0.28, 0.0)
+		card_label.modulate = Color(0.88, 0.92, 0.82)
+		pickup.add_child(card_label)
 		add_child(pickup)
 		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
 	var exit_zone := Area3D.new()
