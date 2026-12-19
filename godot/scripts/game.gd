@@ -16,6 +16,8 @@ func _ready() -> void:
 	_spawn_player()
 	_build_hud()
 	SaveManager.apply_frame_limit()
+	if bool(SaveManager.current_save.get("world_flags", {}).get("play_intro", false)):
+		_play_intro()
 
 func _process(delta: float) -> void:
 	if not paused:
@@ -217,3 +219,38 @@ func _return_to_menu() -> void:
 func _notification(what: int) -> void:
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and is_instance_valid(player):
 		SaveManager.save_player_position(player.global_position)
+
+func _play_intro() -> void:
+	player.set_physics_process(false)
+	player.set_process_input(false)
+	player.set_process_unhandled_input(false)
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.01, 0.02, 0.03, 1.0)
+	layer.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var caption := Label.new()
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	overlay.add_child(caption)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	caption.add_theme_font_size_override("font_size", 28)
+	caption.text = "BLACKOUT\\nTHE INCIDENT"
+	var tween := create_tween()
+	tween.tween_interval(1.8)
+	tween.tween_callback(func() -> void: caption.text = "MIDNIGHT  //  A routine trip home")
+	tween.tween_interval(2.2)
+	tween.tween_callback(func() -> void: caption.text = "A sudden impact. Everything goes dark.")
+	tween.tween_interval(2.2)
+	tween.tween_callback(func() -> void: caption.text = "CHAPTER 01  //  THE INCIDENT")
+	tween.tween_interval(1.6)
+	tween.tween_property(overlay, "modulate:a", 0.0, 0.8)
+	tween.tween_callback(func() -> void:
+		layer.queue_free()
+		player.set_physics_process(true)
+		player.set_process_input(true)
+		player.set_process_unhandled_input(true)
+		SaveManager.set_world_flag("play_intro", false)
+	)
