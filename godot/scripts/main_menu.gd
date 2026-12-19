@@ -104,6 +104,16 @@ func _build_main_menu() -> void:
 	content.add_child(status_label)
 
 func _start_new_game() -> void:
+	if SaveManager.has_save():
+		var confirmation := ConfirmationDialog.new()
+		confirmation.dialog_text = "Start a new campaign and replace the existing local save?"
+		confirmation.confirmed.connect(func() -> void:
+			SaveManager.new_game()
+			get_tree().change_scene_to_file(GAME_SCENE)
+		)
+		add_child(confirmation)
+		confirmation.popup_centered()
+		return
 	SaveManager.new_game()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
