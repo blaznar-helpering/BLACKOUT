@@ -62,25 +62,30 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	var right := center_x + width * 0.5
 	var front := center_z + depth * 0.5
 	var back := center_z - depth * 0.5
+	var inward_x := right if center_x < 0.0 else left
+	var outward_x := left if center_x < 0.0 else right
 	_box(self, room_name + "_Floor", Vector3(width, 0.3, depth), Vector3(center_x, -0.2, center_z), floor_mat, true)
 	_box(self, room_name + "_Ceiling", Vector3(width, 0.25, depth), Vector3(center_x, 4.75, center_z), dark_metal)
-	_box(self, room_name + "_OuterWall", Vector3(0.28, 5.0, depth), Vector3(left, 2.3, center_z), concrete, true)
-	_box(self, room_name + "_FarWall", Vector3(0.28, 5.0, depth), Vector3(right, 2.3, center_z), concrete, true)
+	_box(self, room_name + "_OuterWall", Vector3(0.28, 5.0, depth), Vector3(outward_x, 2.3, center_z), concrete, true)
 	_box(self, room_name + "_BackWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, back), concrete, true)
-	# The wall facing the main corridor is split around a wide doorway.
-	_box(self, room_name + "_DoorLintel", Vector3(width, 1.25, 0.28), Vector3(center_x, 4.15, front), trim)
-	_box(self, room_name + "_DoorLeft", Vector3(maxf(0.5, (width - 3.0) * 0.5), 3.75, 0.28), Vector3(center_x - (width + 3.0) * 0.25, 1.875, front), concrete)
-	_box(self, room_name + "_DoorRight", Vector3(maxf(0.5, (width - 3.0) * 0.5), 3.75, 0.28), Vector3(center_x + (width + 3.0) * 0.25, 1.875, front), concrete)
-	for x_offset in [-width * 0.5 + 0.6, width * 0.5 - 0.6]:
-		_box(self, room_name + "_CeilingBeam", Vector3(0.18, 0.18, depth), Vector3(center_x + x_offset, 4.56, center_z), trim)
-	_box(self, room_name + "_Sign", Vector3(2.8, 0.42, 0.08), Vector3(center_x, 3.45, front - 0.16), dark_metal)
-	_box(self, room_name + "_SignGlow", Vector3(1.8, 0.045, 0.04), Vector3(center_x, 3.48, front - 0.1), cyan)
+	_box(self, room_name + "_FrontWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, front), concrete, true)
+	# Open a proper doorway in the wall facing the central spine.
+	_box(self, room_name + "_DoorLintel", Vector3(0.28, 1.25, 3.0), Vector3(inward_x, 4.15, center_z), trim)
+	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete)
+	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete)
+	_box(self, room_name + "_Sign", Vector3(0.08, 0.42, 2.8), Vector3(inward_x + (0.18 if center_x < 0.0 else -0.18), 3.45, center_z), dark_metal)
+	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), cyan)
 
 func _build_central_spine() -> void:
 	_box(self, "SpineFloor", Vector3(8.0, 0.3, 72.0), Vector3(0, -0.2, -31), floor_mat, true)
 	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 72.0), Vector3(0, 4.75, -31), dark_metal)
-	_box(self, "SpineLeftWall", Vector3(0.3, 5.0, 72.0), Vector3(-4, 2.3, -31), concrete, true)
-	_box(self, "SpineRightWall", Vector3(0.3, 5.0, 72.0), Vector3(4, 2.3, -31), concrete, true)
+	# Leave three wide openings on each side so the player can enter the room wings.
+	var wall_sections := [[1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0]]
+	for section in wall_sections:
+		var middle: float = (float(section[0]) + float(section[1])) * 0.5
+		var length: float = absf(float(section[0]) - float(section[1]))
+		_box(self, "SpineLeftWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(-4, 2.3, middle), concrete, true)
+		_box(self, "SpineRightWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(4, 2.3, middle), concrete, true)
 	for i in range(18):
 		var z := -i * 4.0 - 2.0
 		_box(self, "SpineRibL_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(-3.78, 2.25, z), trim)
