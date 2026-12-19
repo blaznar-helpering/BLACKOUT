@@ -162,6 +162,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_pause_menu()
 
 func _open_pause_menu() -> void:
+	var joystick := get_tree().get_first_node_in_group("touch_joystick")
+	if is_instance_valid(joystick):
+		joystick.call("_reset")
 	paused = true
 	get_tree().paused = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
