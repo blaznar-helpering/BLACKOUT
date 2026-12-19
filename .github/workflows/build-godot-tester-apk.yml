@@ -10,7 +10,7 @@ on:
       - ".github/workflows/build-godot-tester-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -78,6 +78,15 @@ jobs:
           fi
           test -s "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
           file "$RUNNER_TEMP/BLACKOUT-Tester-Godot.apk"
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tester-build-${{ github.run_number }}
+          name: BLACKOUT Tester Build #${{ github.run_number }}
+          prerelease: true
+          files: ${{ runner.temp }}/BLACKOUT-Tester-Godot.apk
+          fail_on_unmatched_files: true
 
       - name: Upload tester build artifact
         uses: actions/upload-artifact@v4
