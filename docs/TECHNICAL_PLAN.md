@@ -1,11 +1,12 @@
 # BLACKOUT — Technical Plan
 
-**Primary prototype runtime:** Browser-based 3D using Three.js.  
-**Target platforms:** PC and Android.  
+**Primary game engine:** Godot 4, Mobile renderer.  
+**Secondary prototype:** Three.js browser build in `web/`.  
+**Target platforms:** Android first, then PC.  
 **Perspective:** First-person.  
 **Campaign structure:** Linear chapters.
 
-The current development route is a browser prototype so the project can be built and tried without requiring a desktop game editor on the owner's Android device. This is a pragmatic first playable route, not a claim that browser rendering already equals the intended final visual target. A future native packaging/build route can be evaluated after the prototype is proven.
+The native Godot project now lives in `godot/`. The browser prototype remains available as a separate reference while the native game is developed. The first Godot milestone focuses on reliable menus, local saves, settings, first-person movement, and a small mobile-friendly facility greybox. See [Godot implementation notes](GODOT_IMPLEMENTATION.md).
 
 ## Main menu, saves, and settings
 
@@ -54,13 +55,13 @@ See [Main Menu, Saves, and Settings](MENU_SAVE_SETTINGS.md) for the full design 
 
 ## Engineering workflow
 
-1. Maintain the browser-based 3D prototype in the dedicated development branch.
-2. Verify the current vertical slice in desktop and Android browsers.
-3. Build a small facility greybox for Chapter 1.
-4. Add one system at a time and test before expanding.
-5. Profile performance on target hardware.
+1. Maintain the native Godot project in `godot/` on the dedicated development branch.
+2. Keep the Three.js browser prototype as a reference until the native slice is verified.
+3. Build and test Chapter 1 in small playable milestones.
+4. Add one system at a time and run the headless Godot validation workflow.
+5. Profile performance on real target Android hardware before raising visual settings.
 6. Keep story content and technical implementation separated where practical.
-7. Evaluate native packaging only after browser prototype requirements and limitations are understood.
+7. Add Android export templates, signing, and APK packaging after the Godot project is verified in the editor.
 
 ## Quality gates
 
@@ -72,4 +73,4 @@ Do not mark a feature complete unless it has been implemented and tested. Record
 
 ## Current implementation status
 
-The first browser-based Chapter 1 slice is in `web/index.html` on branch `prototype/web-first-playable`. It is a greybox implementation using procedural primitive geometry and a Three.js CDN module. It has not yet been verified on the user's Android device. See [WEB_PROTOTYPE.md](WEB_PROTOTYPE.md) for controls, setup, deployment, and limitations.
+The native Godot foundation is in `godot/` on branch `prototype/web-first-playable`. It contains working menu/save/settings scripts and a procedural first-person facility greybox. Automated headless validation is configured, but no Godot Editor visual test or physical Android test has been completed yet. The earlier browser slice remains in `web/index.html`; see [WEB_PROTOTYPE.md](WEB_PROTOTYPE.md) for its separate status.
