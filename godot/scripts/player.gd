@@ -20,8 +20,9 @@ func _ready() -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _is_mobile_device() -> bool:
-	var platform := OS.get_name()
-	return platform == "Android" or platform == "iOS" or DisplayServer.is_touchscreen_available()
+	var platform := OS.get_name().to_lower()
+	var display := DisplayServer.get_name().to_lower()
+	return platform == "android" or platform == "ios" or display == "android" or display == "ios" or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
 
 func _ensure_input_actions() -> void:
 	_add_key_action("move_forward", KEY_W)
