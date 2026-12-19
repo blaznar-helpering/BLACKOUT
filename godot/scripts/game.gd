@@ -11,6 +11,7 @@ var inventory_panel: PanelContainer
 var hotbar: HBoxContainer
 var selected_slot := 0
 var mobile_controls := false
+var equipped_slots: Array = ["", "", "", "", ""]
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -287,6 +288,9 @@ func _play_intro() -> void:
 	)
 
 func _build_inventory_hud(layer: CanvasLayer) -> void:
+	var saved_slots: Array = SaveManager.current_save.get("world_flags", {}).get("hotbar", [])
+	if saved_slots.size() == 5:
+		equipped_slots = saved_slots.duplicate()
 	hotbar = HBoxContainer.new()
 	layer.add_child(hotbar)
 	hotbar.anchor_left = 0.5
@@ -338,6 +342,10 @@ func _build_inventory_hud(layer: CanvasLayer) -> void:
 			var label := Label.new()
 			label.text = "%s  x%s" % [item, items[item]]
 			stack.add_child(label)
+			var assign := Button.new()
+			assign.text = "Assign to selected slot"
+			assign.pressed.connect(_assign_item.bind(str(item)))
+			stack.add_child(assign)
 	var close := Button.new()
 	close.text = "Close"
 	close.pressed.connect(_toggle_inventory)
@@ -348,7 +356,7 @@ func _select_slot(index: int) -> void:
 	selected_slot = clampi(index, 0, 4)
 	for i in range(hotbar.get_child_count()):
 		var button := hotbar.get_child(i) as Button
-		button.text = "%d%s" % [i + 1, " *" if i == selected_slot else ""]
+		button.text = "%d%s%s" % [i + 1, " *" if i == selected_slot else "", "\n" + str(equipped_slots[i]) if str(equipped_slots[i]) != "" else ""]
 		button.button_pressed = i == selected_slot
 		button.toggle_mode = true
 
@@ -370,3 +378,8 @@ func _toggle_inventory() -> void:
 		player.set_process_unhandled_input(true)
 		if not mobile_controls:
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _assign_item(item: String) -> void:
+	equipped_slots[selected_slot] = item
+	SaveManager.set_world_flag("hotbar", equipped_slots.duplicate())
+	_select_slot(selected_slot)
