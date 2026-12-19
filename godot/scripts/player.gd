@@ -148,7 +148,7 @@ func _physics_process(delta: float) -> void:
 		survival_time += delta
 		current_speed *= lerpf(1.0, 0.35, survival_distress)
 		if is_instance_valid(camera):
-			camera.rotation.z = sin(survival_time * 5.0) * 0.12 * survival_distress
+			camera.rotation.z = (PI + sin(survival_time * 5.0) * 0.12) * survival_distress
 			camera.h_offset = sin(survival_time * 3.5) * 0.08 * survival_distress
 	else:
 		if is_instance_valid(camera):
