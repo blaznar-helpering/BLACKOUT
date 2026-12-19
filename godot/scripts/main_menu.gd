@@ -129,7 +129,7 @@ func _build_settings() -> void:
 	preset_label.text = "GRAPHICS PRESET"
 	content.add_child(preset_label)
 	var preset := OptionButton.new()
-	for option in ["Battery Saver", "Balanced", "High"]:
+	for option in ["Battery Saver", "Balanced", "High", "Ultra"]:
 		preset.add_item(option)
 	var current_preset := SaveManager.get_graphics_preset()
 	var selected := 0
@@ -140,7 +140,7 @@ func _build_settings() -> void:
 	preset.item_selected.connect(func(index: int) -> void:
 		var chosen := preset.get_item_text(index)
 		SaveManager.set_setting("graphics_preset", chosen)
-		var distance := 35.0 if chosen == "Battery Saver" else (90.0 if chosen == "High" else 55.0)
+		var distance := 35.0 if chosen == "Battery Saver" else (150.0 if chosen == "Ultra" else (90.0 if chosen == "High" else 55.0))
 		SaveManager.set_setting("render_distance", distance)
 		SaveManager.apply_frame_limit()
 	)
