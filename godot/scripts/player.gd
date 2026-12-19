@@ -16,8 +16,12 @@ func _ready() -> void:
 	var preset := SaveManager.get_graphics_preset()
 	var default_distance := 35.0 if preset == "Battery Saver" else (150.0 if preset == "Ultra" else (90.0 if preset == "High" else 55.0))
 	camera.far = float(SaveManager.get_setting("render_distance", default_distance))
-	if not (OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()):
+	if not _is_mobile_device():
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _is_mobile_device() -> bool:
+	var platform := OS.get_name()
+	return platform == "Android" or platform == "iOS" or DisplayServer.is_touchscreen_available()
 
 func _ensure_input_actions() -> void:
 	_add_key_action("move_forward", KEY_W)
