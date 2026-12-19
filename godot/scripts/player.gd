@@ -5,9 +5,12 @@ extends CharacterBody3D
 @onready var camera: Camera3D = $Camera3D
 var look_sensitivity := 1.0
 var pitch := 0.0
+var jump_requested := false
+@export var jump_speed := 5.5
 
 func _ready() -> void:
 	_ensure_input_actions()
+	_add_key_action("jump", KEY_SPACE)
 	look_sensitivity = float(SaveManager.get_setting("look_sensitivity", 1.0))
 	camera.fov = float(SaveManager.get_setting("fov", 78.0))
 	var preset := SaveManager.get_graphics_preset()
@@ -58,6 +61,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0
+		if Input.is_action_just_pressed("jump") or jump_requested:
+			velocity.y = jump_speed
+	jump_requested = false
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var joystick := get_tree().get_first_node_in_group("touch_joystick")
 	if is_instance_valid(joystick):
