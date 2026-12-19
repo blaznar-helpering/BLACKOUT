@@ -83,7 +83,8 @@ func _process(delta: float) -> void:
 			_fail("Could not start world.")
 			return
 		# The loader is attached to the root, not the outgoing menu.
-		await get_tree().scene_changed
+		await get_tree().process_frame
+		await get_tree().process_frame
 		queue_free()
 	elif state == ResourceLoader.THREAD_LOAD_FAILED or state == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		_fail("World loading failed.")
