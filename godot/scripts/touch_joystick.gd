@@ -14,14 +14,16 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or get_tree().paused:
 		return
 	if event is InputEventScreenTouch:
-		var local_pos := get_global_transform_with_canvas().affine_inverse() * event.position
+		var local_event := make_input_local(event) as InputEventScreenTouch
+		var local_pos := local_event.position
 		if event.pressed and touch_id == -1 and Rect2(Vector2.ZERO, size).has_point(local_pos):
 			touch_id = event.index
 			_update_stick(local_pos)
 		elif not event.pressed and event.index == touch_id:
 			_reset()
 	elif event is InputEventScreenDrag and event.index == touch_id:
-		_update_stick(get_global_transform_with_canvas().affine_inverse() * event.position)
+		var local_event := make_input_local(event) as InputEventScreenDrag
+		_update_stick(local_event.position)
 
 func _update_stick(local_pos: Vector2) -> void:
 	var new_stick := ((local_pos - size * 0.5) / RADIUS).limit_length(1.0)
@@ -33,8 +35,9 @@ func _update_stick(local_pos: Vector2) -> void:
 
 func _reset() -> void:
 	touch_id = -1
-	stick = Vector2.ZERO
-	queue_redraw()
+	if stick != Vector2.ZERO:
+		stick = Vector2.ZERO
+		queue_redraw()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
