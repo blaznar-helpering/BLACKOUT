@@ -103,19 +103,6 @@ func _build_menu_hallway(viewport: SubViewport) -> void:
 		_menu_box(world, "CeilingRib_%d" % i, Vector3(8.8, 0.12, 0.22), Vector3(0, 4.58, z), wall_mat)
 		_menu_box(world, "RedStrip_%d" % i, Vector3(0.08, 0.045, 2.4), Vector3(-4.25, 3.7, z), red_mat)
 		_menu_box(world, "FloorGuide_%d" % i, Vector3(0.08, 0.035, 2.0), Vector3(4.25, 0.0, z), red_mat)
-	var king := Node3D.new()
-	king.set_script(load("res://scripts/king_monster.gd"))
-	king.position = Vector3(0, 0, -27)
-	king.scale = Vector3.ONE * 0.82
-	king.rotation.y = PI
-	world.add_child(king)
-	var red_light := OmniLight3D.new()
-	red_light.position = Vector3(0, 3.5, -24)
-	red_light.light_color = Color(0.7, 0.018, 0.008)
-	red_light.light_energy = 0.8
-	red_light.omni_range = 11
-	red_light.shadow_enabled = false
-	world.add_child(red_light)
 	var ambient := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
