@@ -17,16 +17,12 @@ func _make_screen(title_text: String) -> VBoxContainer:
 	var screen_size := get_viewport_rect().size
 	var compact_layout := screen_size.x < 700.0
 	var menu_width := minf(360.0, screen_size.x * (0.48 if compact_layout else 0.30))
-	var viewport_container := SubViewportContainer.new()
-	viewport_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	viewport_container.stretch = true
-	viewport_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(viewport_container)
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1280, 720)
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	viewport_container.add_child(viewport)
-	_build_menu_hallway(viewport)
+	# Keep the startup menu independent of 3D rendering on Android.
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.025, 0.035, 0.045, 1.0)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
 
 	var shade := ColorRect.new()
 	shade.color = Color(0.005, 0.008, 0.012, 0.28)
@@ -73,45 +69,6 @@ func _make_screen(title_text: String) -> VBoxContainer:
 	panel.add_child(stack)
 	content = stack
 	return stack
-
-func _build_menu_hallway(viewport: SubViewport) -> void:
-	var world := Node3D.new()
-	world.name = "MenuHallway"
-	viewport.add_child(world)
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 2.1, 7.0)
-	camera.fov = 76.0
-	camera.current = true
-	world.add_child(camera)
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.045, 0.055, 0.06)
-	floor_mat.metallic = 0.55
-	floor_mat.roughness = 0.28
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.035, 0.045, 0.052)
-	wall_mat.roughness = 0.82
-	var red_mat := StandardMaterial3D.new()
-	red_mat.albedo_color = Color(0.38, 0.018, 0.012)
-	red_mat.emission_enabled = true
-	red_mat.emission = Color(0.65, 0.012, 0.006)
-	_menu_box(world, "HallFloor", Vector3(9, 0.25, 44), Vector3(0, -0.2, -14), floor_mat)
-	_menu_box(world, "HallCeiling", Vector3(9, 0.25, 44), Vector3(0, 4.8, -14), wall_mat)
-	_menu_box(world, "HallLeftWall", Vector3(0.3, 5, 44), Vector3(-4.5, 2.3, -14), wall_mat)
-	_menu_box(world, "HallRightWall", Vector3(0.3, 5, 44), Vector3(4.5, 2.3, -14), wall_mat)
-	for i in range(9):
-		var z := 5.0 - float(i) * 4.8
-		_menu_box(world, "CeilingRib_%d" % i, Vector3(8.8, 0.12, 0.22), Vector3(0, 4.58, z), wall_mat)
-		_menu_box(world, "RedStrip_%d" % i, Vector3(0.08, 0.045, 2.4), Vector3(-4.25, 3.7, z), red_mat)
-		_menu_box(world, "FloorGuide_%d" % i, Vector3(0.08, 0.035, 2.0), Vector3(4.25, 0.0, z), red_mat)
-	var ambient := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.006, 0.009, 0.014)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.22, 0.25, 0.28)
-	env.ambient_light_energy = 0.55
-	ambient.environment = env
-	world.add_child(ambient)
 
 func _add_button(label_text: String, callback: Callable, disabled := false) -> Button:
 	var button := Button.new()
@@ -268,16 +225,6 @@ func _build_credits() -> void:
 	credits.add_theme_font_size_override("font_size", 16)
 	content.add_child(credits)
 	_add_button("BACK", _build_main_menu)
-
-func _menu_box(world: Node3D, label: String, size: Vector3, pos: Vector3, mat: Material) -> void:
-	var instance := MeshInstance3D.new()
-	instance.name = label
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	instance.mesh = mesh
-	instance.position = pos
-	instance.material_override = mat
-	world.add_child(instance)
 
 func _enter_game_with_loading() -> void:
 	var err := get_tree().change_scene_to_file(GAME_SCENE)
