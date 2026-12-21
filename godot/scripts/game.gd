@@ -53,7 +53,9 @@ func _ready() -> void:
 	if not is_inside_tree():
 		return
 	if chapter >= 2:
-		_build_chapter_two_world()
+		await _build_chapter_two_world()
+		if not is_inside_tree():
+			return
 		_build_chapter_two_objectives()
 		_build_survival_supplies()
 		_restore_structures()
@@ -238,7 +240,9 @@ func _build_chapter_two_world() -> void:
 	var trail := _material(Color(0.16, 0.14, 0.105), 0.0, 1.0)
 	var warm := _material(Color(0.34, 0.19, 0.075), 0.1, 0.6, Color(0.26, 0.09, 0.018))
 	_add_box(self, "ValleyGround", Vector3(100, 1.0, 180), Vector3(0, -0.65, -65), ground, true)
+	await get_tree().create_timer(0.5).timeout
 	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 150), Vector3(0, -0.08, -65), trail)
+	await get_tree().create_timer(0.5).timeout
 	# Tall rock walls frame a winding-feeling route and prevent wandering off-map.
 	for side in [-1.0, 1.0]:
 		for i in range(9):
@@ -251,6 +255,7 @@ func _build_chapter_two_world() -> void:
 			cliff.position = Vector3(side * (15.0 + float(i % 2) * 2.0), height * 0.5 - 0.2, z)
 			cliff.material_override = rock
 			add_child(cliff)
+			await get_tree().create_timer(0.5).timeout
 		# Tree trunks and canopies create a forest corridor.
 		for i in range(22):
 			var z := 8.0 - float(i) * 6.8
@@ -264,6 +269,7 @@ func _build_chapter_two_world() -> void:
 			trunk.position = Vector3(x, trunk_mesh.height * 0.5 - 0.2, z)
 			trunk.material_override = bark
 			add_child(trunk)
+			await get_tree().create_timer(0.5).timeout
 			var crown := MeshInstance3D.new()
 			var crown_mesh := SphereMesh.new()
 			crown_mesh.radius = 2.2
@@ -272,11 +278,16 @@ func _build_chapter_two_world() -> void:
 			crown.position = Vector3(x, 5.0 + float(i % 2), z)
 			crown.material_override = foliage
 			add_child(crown)
+			await get_tree().create_timer(0.5).timeout
 	# Distant facility floodlights fade behind the player; the route ends at the sealed hill door.
 	_add_box(self, "FacilityPerimeterWall", Vector3(18, 5, 1.0), Vector3(0, 2.0, 12.0), rock, true)
+	await get_tree().create_timer(0.5).timeout
 	_add_box(self, "HillDoorFrame", Vector3(5.0, 6.0, 1.2), Vector3(0, 2.8, -143.0), bark)
+	await get_tree().create_timer(0.5).timeout
 	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -143.6), darken_material())
+	await get_tree().create_timer(0.5).timeout
 	_add_box(self, "DoorSeal", Vector3(2.4, 0.12, 0.12), Vector3(0, 4.3, -143.25), warm)
+	await get_tree().create_timer(0.5).timeout
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -286,12 +297,14 @@ func _build_chapter_two_world() -> void:
 	env.ambient_light_energy = 0.72
 	sky.environment = env
 	add_child(sky)
+	await get_tree().create_timer(0.5).timeout
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, -28, 0)
 	moon.light_color = Color(0.55, 0.62, 0.58)
 	moon.light_energy = 0.42
 	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
 	add_child(moon)
+	await get_tree().create_timer(0.5).timeout
 
 func darken_material() -> Material:
 	return _material(Color(0.025, 0.032, 0.03), 0.55, 0.5)
