@@ -6,9 +6,7 @@ This repository is for the **main BLACKOUT game**. It is separate from the aband
 
 ## Download for Android
 
-[![Download BLACKOUT Android test APK](https://img.shields.io/badge/Download-Android%20Test%20APK-2ea44f?style=for-the-badge&logo=android)](https://github.com/blaznar-helpering/BLACKOUT/releases/download/latest-test-apk/BLACKOUT-debug.apk)
-
-This is a **debug testing build**, not the permanently signed release. Android may show an installation warning. Reliable in-place updates require the project's permanent Android signing key to be configured.
+Get the newest tester APK from [Releases](https://github.com/blaznar-helpering/BLACKOUT/releases).
 
 ## Development approach
 
@@ -31,7 +29,6 @@ See:
 - [Main Menu, Saves, and Settings](docs/MENU_SAVE_SETTINGS.md)
 - [Core Gameplay Systems](docs/CORE_GAMEPLAY_SYSTEMS.md)
 - [Campaign Roadmap](docs/CAMPAIGN_ROADMAP.md)
-- [Browser Prototype](docs/WEB_PROTOTYPE.md)
 
 ## Current implementation
 
@@ -39,9 +36,9 @@ The `godot/` folder is the beginning of the native Godot 4 project, using the Mo
 
 This is an early foundation, **not a finished chapter or Android APK**. It has not yet been run in Godot Editor or tested on a physical Android device. The GitHub Actions Godot validation workflow is intended to check project import/startup; a passing CI run is not a substitute for visual or device testing.
 
-The older Three.js browser prototype remains in `web/` while the native project is developed. See [Godot implementation notes](docs/GODOT_IMPLEMENTATION.md).
+See [Godot implementation notes](docs/GODOT_IMPLEMENTATION.md).
 
 ## Development branches
 
 - `main`: story and technical planning.
-- `prototype/web-first-playable`: initial browser-based playable slice.
+- `prototype/web-first-playable`: playable Godot build.

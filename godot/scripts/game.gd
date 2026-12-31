@@ -239,13 +239,13 @@ func _build_chapter_two_world() -> void:
 	var foliage := _material(Color(0.035, 0.075, 0.052), 0.0, 1.0)
 	var trail := _material(Color(0.16, 0.14, 0.105), 0.0, 1.0)
 	var warm := _material(Color(0.34, 0.19, 0.075), 0.1, 0.6, Color(0.26, 0.09, 0.018))
-	_add_box(self, "ValleyGround", Vector3(100, 1.0, 180), Vector3(0, -0.65, -65), ground, true)
-	await get_tree().create_timer(0.5).timeout
-	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 150), Vector3(0, -0.08, -65), trail)
-	await get_tree().create_timer(0.5).timeout
+	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -275), ground, true)
+	await get_tree().process_frame
+	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 294), Vector3(0, -0.08, -137), trail)
+	await get_tree().process_frame
 	# Tall rock walls frame a winding-feeling route and prevent wandering off-map.
 	for side in [-1.0, 1.0]:
-		for i in range(9):
+		for i in range(17):
 			var z := 12.0 - i * 18.0
 			var height := 10.0 + float((i * 7) % 5)
 			var cliff := MeshInstance3D.new()
@@ -255,9 +255,9 @@ func _build_chapter_two_world() -> void:
 			cliff.position = Vector3(side * (15.0 + float(i % 2) * 2.0), height * 0.5 - 0.2, z)
 			cliff.material_override = rock
 			add_child(cliff)
-			await get_tree().create_timer(0.5).timeout
+			await get_tree().process_frame
 		# Tree trunks and canopies create a forest corridor.
-		for i in range(22):
+		for i in range(42):
 			var z := 8.0 - float(i) * 6.8
 			var x := side * (8.5 + float((i * 5) % 4) * 1.4)
 			var trunk := MeshInstance3D.new()
@@ -269,7 +269,7 @@ func _build_chapter_two_world() -> void:
 			trunk.position = Vector3(x, trunk_mesh.height * 0.5 - 0.2, z)
 			trunk.material_override = bark
 			add_child(trunk)
-			await get_tree().create_timer(0.5).timeout
+			await get_tree().process_frame
 			var crown := MeshInstance3D.new()
 			var crown_mesh := SphereMesh.new()
 			crown_mesh.radius = 2.2
@@ -278,16 +278,16 @@ func _build_chapter_two_world() -> void:
 			crown.position = Vector3(x, 5.0 + float(i % 2), z)
 			crown.material_override = foliage
 			add_child(crown)
-			await get_tree().create_timer(0.5).timeout
+			await get_tree().process_frame
 	# Distant facility floodlights fade behind the player; the route ends at the sealed hill door.
 	_add_box(self, "FacilityPerimeterWall", Vector3(18, 5, 1.0), Vector3(0, 2.0, 12.0), rock, true)
-	await get_tree().create_timer(0.5).timeout
-	_add_box(self, "HillDoorFrame", Vector3(5.0, 6.0, 1.2), Vector3(0, 2.8, -143.0), bark)
-	await get_tree().create_timer(0.5).timeout
-	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -143.6), darken_material())
-	await get_tree().create_timer(0.5).timeout
-	_add_box(self, "DoorSeal", Vector3(2.4, 0.12, 0.12), Vector3(0, 4.3, -143.25), warm)
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().process_frame
+	_add_box(self, "HillDoorFrame", Vector3(5.0, 6.0, 1.2), Vector3(0, 2.8, -283.0), bark)
+	await get_tree().process_frame
+	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -283.6), darken_material())
+	await get_tree().process_frame
+	_add_box(self, "DoorSeal", Vector3(2.4, 0.12, 0.12), Vector3(0, 4.3, -283.25), warm)
+	await get_tree().process_frame
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -297,14 +297,14 @@ func _build_chapter_two_world() -> void:
 	env.ambient_light_energy = 0.72
 	sky.environment = env
 	add_child(sky)
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().process_frame
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, -28, 0)
 	moon.light_color = Color(0.55, 0.62, 0.58)
 	moon.light_energy = 0.42
 	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
 	add_child(moon)
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().process_frame
 
 func darken_material() -> Material:
 	return _material(Color(0.025, 0.032, 0.03), 0.55, 0.5)
@@ -318,7 +318,7 @@ func _build_chapter_two_objectives() -> void:
 	add_child(start)
 	var trigger := Area3D.new()
 	trigger.name = "ChapterThreeDoorTrigger"
-	trigger.position = Vector3(0, 1.0, -141.0)
+	trigger.position = Vector3(0, 1.0, -281.0)
 	trigger.collision_layer = 0
 	trigger.collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -332,8 +332,16 @@ func _build_chapter_two_objectives() -> void:
 func _on_chapter_two_door_entered(body: Node3D) -> void:
 	if body != player:
 		return
+	var shelters := 0
+	var walls := 0
+	for record in placed_structures:
+		if record.get("piece") == "Camp shelter": shelters += 1
+		elif record.get("piece") == "Wall": walls += 1
+	if shelters < 1 or walls < 4:
+		_set_status_message("THE DOOR WON'T OPEN. BUILD 1 SHELTER (%d/1) AND 4 WALLS (%d/4)" % [mini(shelters, 1), mini(walls, 4)])
+		return
 	SaveManager.set_world_flag("chapter_2_complete", true)
-	SaveManager.set_checkpoint(2, "The Outside", "hill_door", Vector3(0, 0, -135))
+	SaveManager.set_checkpoint(2, "The Outside", "hill_door", Vector3(0, 0, -275))
 	_set_status_message("CHAPTER 02 COMPLETE — THE HILL DOOR IS SEALED")
 
 func _spawn_player() -> void:
@@ -483,10 +491,8 @@ func _use_focused_object() -> void:
 		_set_status_message("NOTHING IN REACH")
 		return
 	var target := hit.get("collider") as Node
-	if target != null and target.is_in_group("building_material"):
-		_collect_building_material(target)
-	elif target != null and target.is_in_group("survival_supply"):
-		_collect_survival_supply(target)
+	if target != null and target.is_in_group("resource_node"):
+		_gather(target)
 	elif target != null and target.is_in_group("interactable"):
 		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
 	else:
@@ -949,52 +955,84 @@ func _assign_item(item: String) -> void:
 	SaveManager.set_world_flag("hotbar", equipped_slots.duplicate())
 	_select_slot(selected_slot)
 
-# Chapter 02 survival prototype: persistent needs and finite supply caches.
+# Chapter 02 survival: gather food from bushes and water from springs. Both regrow.
 func _build_survival_supplies() -> void:
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
 	hunger = float(flags.get("hunger", 100.0))
 	hydration = float(flags.get("hydration", 100.0))
-	var locations := [Vector3(2, 0.6, -10), Vector3(-2, 0.6, -38), Vector3(2, 0.6, -72), Vector3(-2, 0.6, -108)]
-	for i in range(locations.size()):
-		var id := "outside_cache_%d" % i
-		if bool(flags.get(id, false)):
-			continue
-		var body := StaticBody3D.new()
-		body.position = locations[i]
-		body.add_to_group("survival_supply")
-		body.set_meta("cache_id", id)
-		var kind := "food" if i % 2 == 0 else "water"
-		body.set_meta("supply_kind", kind)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.9, 0.8, 0.65)
-		shape.shape = box
-		body.add_child(shape)
-		var mesh_node := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = box.size
-		mesh_node.mesh = mesh
-		mesh_node.material_override = _material(Color(0.32, 0.22, 0.10) if kind == "food" else Color(0.12, 0.25, 0.28), 0.3, 0.65)
-		body.add_child(mesh_node)
-		var label := Label3D.new()
-		label.text = "RATIONS" if kind == "food" else "WATER"
-		label.font_size = 24
-		label.pixel_size = 0.005
-		label.position.y = 0.6
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		body.add_child(label)
-		add_child(body)
+	for i in range(10):
+		var z := -12.0 - i * 27.0
+		var side := 1.0 if i % 2 == 0 else -1.0
+		_make_resource("food", "BERRY BUSH", Vector3(side * 4.5, 0.5, z), Vector3(1.1, 1.0, 1.1), Color(0.16, 0.09, 0.12), 3, 60.0)
+		if i % 2 == 0:
+			_make_resource("water", "SPRING", Vector3(-side * 5.0, 0.15, z - 12.0), Vector3(2.0, 0.3, 2.0), Color(0.08, 0.22, 0.28), 5, 30.0)
 
-func _collect_survival_supply(target: Node) -> void:
-	var kind := str(target.get_meta("supply_kind"))
+func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, color: Color, uses: int, regrow: float) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.add_to_group("resource_node")
+	body.set_meta("kind", kind)
+	body.set_meta("uses", uses)
+	body.set_meta("max_uses", uses)
+	body.set_meta("regrow", regrow)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
 	if kind == "food":
-		hunger = minf(100.0, hunger + 30.0)
+		var bush := SphereMesh.new()
+		bush.radius = size.x * 0.5
+		bush.height = size.y
+		mesh.mesh = bush
 	else:
-		hydration = minf(100.0, hydration + 30.0)
-	SaveManager.set_world_flag(str(target.get_meta("cache_id")), true)
-	_update_survival()
-	_set_status_message("RATIONS USED" if kind == "food" else "WATER USED")
-	target.queue_free()
+		var shaped := CylinderMesh.new()
+		shaped.top_radius = size.x * (0.5 if kind == "water" else 0.35)
+		shaped.bottom_radius = size.x * 0.5
+		shaped.height = size.y
+		mesh.mesh = shaped
+	mesh.material_override = _material(color)
+	body.add_child(mesh)
+	var label := Label3D.new()
+	label.text = title
+	label.font_size = 24
+	label.pixel_size = 0.005
+	label.position.y = size.y * 0.5 + 0.4
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	body.add_child(label)
+	add_child(body)
+
+func _gather(target: Node) -> void:
+	var uses := int(target.get_meta("uses"))
+	if uses <= 0:
+		_set_status_message("EMPTY. COME BACK LATER")
+		return
+	uses -= 1
+	target.set_meta("uses", uses)
+	match str(target.get_meta("kind")):
+		"food":
+			hunger = minf(100.0, hunger + 8.0)
+			_update_survival()
+			_set_status_message("ATE BERRIES  +8 FOOD")
+		"water":
+			hydration = minf(100.0, hydration + 12.0)
+			_update_survival()
+			_set_status_message("DRANK WATER  +12")
+		"timber":
+			var inv: Dictionary = SaveManager.current_save.get("inventory", {})
+			SaveManager.set_inventory_item("timber", int(inv.get("timber", 0)) + 1)
+			_set_status_message("CHOPPED  +1 TIMBER")
+			_refresh_inventory_panel()
+	if uses == 0:
+		var node := target as Node3D
+		node.scale = Vector3(1.0, 0.35, 1.0)
+		var timer := get_tree().create_timer(float(target.get_meta("regrow")), false)
+		timer.timeout.connect(func() -> void:
+			if is_instance_valid(node):
+				node.set_meta("uses", node.get_meta("max_uses"))
+				node.scale = Vector3.ONE
+		)
 
 func _update_survival() -> void:
 	SaveManager.set_world_flag("hunger", hunger)
@@ -1028,39 +1066,9 @@ func _build_construction_hud(layer: CanvasLayer) -> void:
 	building_panel.add_to_group("touch_ui")
 	building_panel.hide()
 	_populate_building()
-	for i in range(6):
-		var id := "timber_pickup_%d" % i
-		if bool(SaveManager.current_save.get("world_flags", {}).get(id, false)):
-			continue
-		var body := StaticBody3D.new()
-		body.position = Vector3(3.0 if i % 2 == 0 else -3.0, 0.45, -16.0 - i * 20.0)
-		body.add_to_group("building_material")
-		body.set_meta("pickup_id", id)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.8, 0.7, 1.2)
-		shape.shape = box
-		body.add_child(shape)
-		var mesh := MeshInstance3D.new()
-		var wood := BoxMesh.new()
-		wood.size = box.size
-		mesh.mesh = wood
-		mesh.material_override = _material(Color(0.28, 0.17, 0.08))
-		body.add_child(mesh)
-		var label := Label3D.new()
-		label.text = "TIMBER"
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.position.y = 0.65
-		body.add_child(label)
-		add_child(body)
-
-func _collect_building_material(target: Node) -> void:
-	var inv: Dictionary = SaveManager.current_save.get("inventory", {})
-	SaveManager.set_inventory_item("timber", int(inv.get("timber", 0)) + 3)
-	SaveManager.set_world_flag(str(target.get_meta("pickup_id")), true)
-	target.queue_free()
-	_set_status_message("TIMBER +3")
-	_refresh_inventory_panel()
+	for i in range(14):
+		var side := 1.0 if i % 2 == 0 else -1.0
+		_make_resource("timber", "DEAD TREE - CHOP", Vector3(side * 5.5, 1.2, -20.0 - i * 18.0), Vector3(0.9, 2.4, 0.9), Color(0.28, 0.17, 0.08), 3, 90.0)
 
 func _toggle_building() -> void:
 	if paused or not is_instance_valid(building_panel):
@@ -1112,7 +1120,7 @@ func _place_structure(piece: String) -> void:
 	var pos := player.global_position + forward * 4.0
 	pos.y = 0.0
 	# Keep construction inside the outdoor play area and away from its boundary.
-	if absf(pos.x) > 7.0 or pos.z > 8.0 or pos.z < -137.0:
+	if absf(pos.x) > 7.0 or pos.z > 8.0 or pos.z < -277.0:
 		_set_status_message("CANNOT BUILD HERE")
 		return
 	var angle := snappedf(atan2(forward.x, forward.z), PI / 2.0)

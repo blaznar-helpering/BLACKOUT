@@ -28,7 +28,6 @@ var trim: Material
 var indicator: Material
 var glass: Material
 var floor_mat: Material
-const KING_MONSTER_SCRIPT := preload("res://scripts/king_monster.gd")
 
 func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) -> Material:
 	var material := ShaderMaterial.new()
