@@ -131,14 +131,9 @@ func _build_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.34, 0.30, 0.24)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	environment.ambient_light_energy = 0.55 * brightness
+	environment.ambient_light_energy = 0.18 * brightness
 	world.environment = environment
 	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-35, -25, 0)
-	sun.light_energy = 0.18
-	sun.shadow_enabled = SaveManager.get_graphics_preset() == "Ultra"
-	add_child(sun)
 
 func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK) -> Material:
 	var material := ShaderMaterial.new()

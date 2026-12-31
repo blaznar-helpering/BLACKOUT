@@ -216,8 +216,8 @@ func _build_room_furnishings() -> void:
 
 func _build_lighting() -> void:
 	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0, -67.0, -77.0, -87.0, -94.0]
-	var count := 2 if preset == "Battery Saver" else (6 if preset == "Ultra" else (4 if preset == "High" else 3))
-	for i in range(count):
+	var step := 2 if preset == "Battery Saver" else 1
+	for i in range(0, light_positions.size(), step):
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0, 3.9, light_positions[i])
 		lamp.light_color = Color(0.78, 0.62, 0.40)
