@@ -1,7 +1,6 @@
 # BLACKOUT — Technical Plan
 
 **Primary game engine:** Godot 4, Mobile renderer.  
-**Secondary prototype:** Three.js browser build in `web/`.  
 **Target platforms:** Android first, then PC.  
 **Perspective:** First-person.  
 **Campaign structure:** Linear chapters.
@@ -73,4 +72,4 @@ Do not mark a feature complete unless it has been implemented and tested. Record
 
 ## Current implementation status
 
-The native Godot foundation is in `godot/` on branch `prototype/web-first-playable`. It contains working menu/save/settings scripts and a procedural first-person facility greybox. Automated headless validation is configured, but no Godot Editor visual test or physical Android test has been completed yet. The earlier browser slice remains in `web/index.html`; see [WEB_PROTOTYPE.md](WEB_PROTOTYPE.md) for its separate status.
+The native Godot foundation is in `godot/` on branch `prototype/web-first-playable`. It contains working menu/save/settings scripts and a procedural first-person facility greybox. Automated headless validation is configured, but no Godot Editor visual test or physical Android test has been completed yet.
