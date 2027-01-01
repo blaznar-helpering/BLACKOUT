@@ -224,18 +224,15 @@ func _build_spawn_rear_hub() -> void:
 	var glow := _material(Color(0.32, 0.18, 0.07), 0.25, 0.4, Color(0.52, 0.18, 0.025))
 	_add_box(self, "RearHubFloor", Vector3(8.0, 0.32, 28.0), Vector3(0, -0.2, 22.0), floor_mat, true)
 	_add_box(self, "RearHubCeiling", Vector3(8.0, 0.28, 28.0), Vector3(0, 4.72, 22.0), metal)
-	_add_box(self, "RearHubLeftWall", Vector3(0.3, 5.0, 28.0), Vector3(-4.0, 2.3, 22.0), wall_mat, true)
-	_add_box(self, "RearHubRightWall", Vector3(0.3, 5.0, 28.0), Vector3(4.0, 2.3, 22.0), wall_mat, true)
 	_add_box(self, "RearHubBackWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, 36.0), wall_mat, true)
 	_add_box(self, "RearHubBulkheadFrame", Vector3(3.8, 4.2, 0.35), Vector3(0, 2.1, 35.6), metal)
-	_add_box(self, "RearHubDoorGlow", Vector3(2.8, 0.08, 0.08), Vector3(0, 3.6, 35.38), glow)
 	for i in range(7):
 		var z := 10.0 + i * 4.0
 		_add_box(self, "RearHubCeilingRib_%d" % i, Vector3(7.7, 0.12, 0.22), Vector3(0, 4.48, z), metal)
 		_add_box(self, "RearHubFloorLight_%d" % i, Vector3(0.12, 0.035, 2.2), Vector3(-3.55, 0.0, z), glow)
 		_add_box(self, "RearHubFloorLightR_%d" % i, Vector3(0.12, 0.035, 2.2), Vector3(3.55, 0.0, z), glow)
 	for i in range(3):
-		var pillar_z := 13.0 + i * 8.0
+		var pillar_z: float = [15.0, 21.0, 25.0][i]
 		_add_box(self, "RearHubPillarL_%d" % i, Vector3(0.48, 4.6, 0.6), Vector3(-3.55, 2.2, pillar_z), metal)
 		_add_box(self, "RearHubPillarR_%d" % i, Vector3(0.48, 4.6, 0.6), Vector3(3.55, 2.2, pillar_z), metal)
 	var alarm := OmniLight3D.new()
@@ -253,8 +250,7 @@ func _build_chapter_two_world() -> void:
 	var bark := _material(Color(0.095, 0.068, 0.045), 0.0, 0.95)
 	var foliage := _material(Color(0.035, 0.075, 0.052), 0.0, 1.0)
 	var trail := _material(Color(0.16, 0.14, 0.105), 0.0, 1.0)
-	var warm := _material(Color(0.34, 0.19, 0.075), 0.1, 0.6, Color(0.26, 0.09, 0.018))
-	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -275), ground, true)
+	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -135), ground, true)
 	await get_tree().process_frame
 	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 294), Vector3(0, -0.08, -137), trail)
 	await get_tree().process_frame
@@ -300,8 +296,6 @@ func _build_chapter_two_world() -> void:
 	_add_box(self, "HillDoorFrame", Vector3(5.0, 6.0, 1.2), Vector3(0, 2.8, -283.0), bark)
 	await get_tree().process_frame
 	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -283.6), darken_material())
-	await get_tree().process_frame
-	_add_box(self, "DoorSeal", Vector3(2.4, 0.12, 0.12), Vector3(0, 4.3, -283.25), warm)
 	await get_tree().process_frame
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
@@ -373,7 +367,7 @@ func _spawn_player() -> void:
 	elif not data.is_empty():
 		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
 		# Recover safely if an older save stored a position outside the built level.
-		if absf(saved.x) <= 3.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -64.0 and saved.z <= 32.0:
+		if absf(saved.x) <= 14.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -90.0 and saved.z <= 35.0:
 			spawn = saved
 	player.position = spawn
 	if data.is_empty() or spawn == Vector3.ZERO:
@@ -567,30 +561,22 @@ func _build_chapter_objectives() -> void:
 		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
 	var exit_zone := Area3D.new()
 	exit_zone.name = "ChapterExitTrigger"
-	exit_zone.position = Vector3(0.0, 1.0, -60.0)
+	exit_zone.position = Vector3(0.0, 1.0, -93.0)
 	exit_zone.collision_layer = 0
 	exit_zone.collision_mask = 1
 	var exit_shape := CollisionShape3D.new()
 	var exit_box := BoxShape3D.new()
-	exit_box.size = Vector3(4.0, 3.0, 3.0)
+	exit_box.size = Vector3(7.6, 3.0, 5.0)
 	exit_shape.shape = exit_box
 	exit_zone.add_child(exit_shape)
 	add_child(exit_zone)
 	exit_zone.body_entered.connect(_on_exit_body_entered)
-	var terminal := MeshInstance3D.new()
-	terminal.name = "ExitAccessTerminal"
-	var terminal_mesh := BoxMesh.new()
-	terminal_mesh.size = Vector3(1.4, 2.1, 0.18)
-	terminal.mesh = terminal_mesh
-	terminal.position = Vector3(2.3, 1.05, -62.0)
-	terminal.material_override = _material(Color(0.09, 0.075, 0.055), 0.6, 0.35, Color(0.18, 0.07, 0.012))
-	add_child(terminal)
-	var terminal_light := OmniLight3D.new()
-	terminal_light.position = Vector3(2.3, 2.0, -61.6)
-	terminal_light.light_color = Color(0.78, 0.48, 0.20)
-	terminal_light.light_energy = 0.45
-	terminal_light.omni_range = 4.0
-	add_child(terminal_light)
+	var sign_label := Label3D.new()
+	sign_label.text = "EXIT"
+	sign_label.font_size = 96
+	sign_label.pixel_size = 0.008
+	sign_label.position = Vector3(0.0, 3.0, -96.0)
+	add_child(sign_label)
 
 func _on_keycard_body_entered(body: Node3D, pickup: Area3D) -> void:
 	if body != player:

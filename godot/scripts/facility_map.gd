@@ -68,6 +68,12 @@ func _create_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, mat
 		body.add_child(shape_node)
 		parent.add_child(body)
 
+func _in_doorway(z: float) -> bool:
+	for center in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0]:
+		if absf(z - float(center)) < 1.8:
+			return true
+	return false
+
 func _room_shell(center_x: float, center_z: float, room_name: String, width := 10.0, depth := 12.0) -> void:
 	var left := center_x - width * 0.5
 	var right := center_x + width * 0.5
@@ -81,17 +87,20 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	_box(self, room_name + "_BackWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, back), concrete, true)
 	_box(self, room_name + "_FrontWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, front), concrete, true)
 	# Open a proper doorway in the wall facing the central spine.
+	# Floor across the threshold, so there is no gap between corridor and room.
+	_box(self, room_name + "_Threshold", Vector3(0.9, 0.3, 3.0), Vector3(-4.25 if center_x < 0.0 else 4.25, -0.2, center_z), floor_mat, true)
 	_box(self, room_name + "_DoorLintel", Vector3(0.28, 1.25, 3.0), Vector3(inward_x, 4.15, center_z), trim)
-	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete)
-	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete)
+	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete, true)
+	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete, true)
 	_box(self, room_name + "_Sign", Vector3(0.08, 0.42, 2.8), Vector3(inward_x + (0.18 if center_x < 0.0 else -0.18), 3.45, center_z), dark_metal)
 	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), indicator)
 
 func _build_central_spine() -> void:
 	_box(self, "SpineFloor", Vector3(8.0, 0.3, 152.0), Vector3(0, -0.2, -21), floor_mat, true)
 	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 152.0), Vector3(0, 4.75, -21), dark_metal)
-	# Leave three wide openings on each side so the player can enter the room wings.
-	var wall_sections := [[51.0, 25.0], [23.0, 7.0], [1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0], [-67.0, -77.0], [-83.0, -93.0]]
+	# One 3 m opening per room, plus a closed end wall.
+	var wall_sections := [[36.0, 30.5], [27.5, 12.5], [9.5, -7.5], [-10.5, -25.5], [-28.5, -43.5], [-46.5, -65.5], [-68.5, -83.5], [-86.5, -96.5]]
+	_box(self, "SpineEndWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, -96.8), concrete, true)
 	for section in wall_sections:
 		var middle: float = (float(section[0]) + float(section[1])) * 0.5
 		var length: float = absf(float(section[0]) - float(section[1]))
@@ -99,6 +108,8 @@ func _build_central_spine() -> void:
 		_box(self, "SpineRightWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(4, 2.3, middle), concrete, true)
 	for i in range(24):
 		var z := -i * 4.0 - 2.0
+		if _in_doorway(z):
+			continue
 		_box(self, "SpineRibL_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(-3.78, 2.25, z), trim)
 		_box(self, "SpineRibR_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(3.78, 2.25, z), trim)
 		_box(self, "SpineCeilingPanel_%02d" % i, Vector3(2.2, 0.1, 1.4), Vector3(0, 4.57, z), dark_metal)
@@ -189,7 +200,8 @@ func _build_room_furnishings() -> void:
 		var z := -i * 5.0 - 2.5
 		_box(self, "LeftCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(-3.65, 0.05, z), dark_metal)
 		_box(self, "RightCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(3.65, 0.05, z), dark_metal)
-		_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
+		if not _in_doorway(z):
+			_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
 
 
 	# New deep-wing spaces: archive stacks, generator hardware, wash-down frames and specimen lockers.
@@ -246,3 +258,12 @@ func _build_lighting() -> void:
 	medical_light.omni_range = 8.0
 	add_child(medical_light)
 
+	# Dim lamps for the two rear room pairs.
+	for x in [-9.5, 9.5]:
+		for z in [11.0, 29.0]:
+			var rear := OmniLight3D.new()
+			rear.position = Vector3(x, 3.8, z)
+			rear.light_color = Color(0.78, 0.62, 0.40)
+			rear.light_energy = 0.4 * brightness
+			rear.omni_range = 8.0
+			add_child(rear)

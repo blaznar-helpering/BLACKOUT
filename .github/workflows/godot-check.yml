@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - prototype/web-first-playable
+      - "wip/**"
     paths:
       - "godot/**"
       - ".github/workflows/godot-check.yml"
