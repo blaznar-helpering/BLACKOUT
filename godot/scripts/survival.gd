@@ -73,7 +73,8 @@ func _process(delta: float) -> void:
 		cold_tick = 0.0
 	var sky_env: Environment = game.night_environment
 	if sky_env != null:
-		sky_env.ambient_light_energy = lerpf(sky_env.ambient_light_energy, 0.2 if is_night() else 0.72, delta * 0.5)
+		sky_env.background_color = sky_env.background_color.lerp(Color(0.02, 0.03, 0.05) if is_night() else Color(0.16, 0.2, 0.23), delta * 0.5)
+		sky_env.ambient_light_energy = lerpf(sky_env.ambient_light_energy, 0.55 if is_night() else 1.5, delta * 0.5)
 	info.text = ("NIGHT - %s" % ("WARM" if warm else "FREEZING! FIND FIRE OR SHELTER")) if is_night() else "DAY"
 	if fishing > 0:
 		fish_timer -= delta

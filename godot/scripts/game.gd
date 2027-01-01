@@ -36,6 +36,7 @@ var survival: Node3D
 var body_model: Node3D
 var night_environment: Environment
 var death_reason := ""
+var leaving := false
 var torch_light: SpotLight3D
 
 func _ready() -> void:
@@ -119,6 +120,11 @@ func _process(delta: float) -> void:
 		status_message_time = maxf(0.0, status_message_time - delta)
 		if status_message_time == 0.0 and is_instance_valid(status_message_label):
 			status_message_label.text = ""
+	if is_instance_valid(player) and player.global_position.y < -6.0:
+		var back_z: float = clampf(player.global_position.z, -270.0, 0.0) if int(SaveManager.current_save.get("chapter", 1)) >= 2 else 0.0
+		player.global_position = Vector3(0, 0.2, back_z)
+		player.velocity = Vector3.ZERO
+		player.set("fall_tracking", false)
 	if not paused:
 		if int(SaveManager.current_save.get("chapter", 1)) >= 2:
 			_update_exhaustion(delta)
@@ -297,13 +303,22 @@ func _build_chapter_two_world() -> void:
 	await get_tree().process_frame
 	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -283.6), darken_material())
 	await get_tree().process_frame
+	for wall in [[Vector3(0.5, 12, 300), Vector3(-9.8, 5, -136)], [Vector3(0.5, 12, 300), Vector3(9.8, 5, -136)], [Vector3(20, 12, 0.5), Vector3(0, 5, 12.4)], [Vector3(20, 12, 0.5), Vector3(0, 5, -284.5)]]:
+		var barrier := StaticBody3D.new()
+		barrier.position = wall[1]
+		var barrier_shape := CollisionShape3D.new()
+		var barrier_box := BoxShape3D.new()
+		barrier_box.size = wall[0]
+		barrier_shape.shape = barrier_box
+		barrier.add_child(barrier_shape)
+		add_child(barrier)
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.018, 0.026, 0.028)
+	env.background_color = Color(0.16, 0.2, 0.23)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.22, 0.25, 0.20)
-	env.ambient_light_energy = 0.72
+	env.ambient_light_color = Color(0.5, 0.55, 0.52)
+	env.ambient_light_energy = 1.5
 	night_environment = env
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(env)
@@ -313,7 +328,7 @@ func _build_chapter_two_world() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, -28, 0)
 	moon.light_color = Color(0.55, 0.62, 0.58)
-	moon.light_energy = 0.42
+	moon.light_energy = 1.1
 	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
 	add_child(moon)
 	await get_tree().process_frame
@@ -600,8 +615,19 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	SaveManager.set_objective_state("reach_exit", true)
 	SaveManager.set_world_flag("chapter_1_complete", true)
 	SaveManager.set_checkpoint(2, "The Outside", "forest_entry", Vector3(0, 0, 0))
-	_set_status_message("CHAPTER 01 COMPLETE — ENTERING THE OUTSIDE")
-	get_tree().reload_current_scene()
+	if leaving:
+		return
+	leaving = true
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(fade)
+	var tween := create_tween()
+	tween.tween_property(fade, "color:a", 1.0, 0.7)
+	tween.tween_callback(func() -> void: get_tree().reload_current_scene.call_deferred())
 
 func _refresh_objective_hud() -> void:
 	if not is_instance_valid(objective_label):
