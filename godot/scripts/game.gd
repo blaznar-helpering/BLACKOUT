@@ -1078,7 +1078,9 @@ func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, co
 			var dot := MeshInstance3D.new()
 			dot.mesh = berry
 			dot.material_override = red
-			dot.position = Vector3.from_octahedron_uv(Vector2(fmod(i * 0.37, 1.0), fmod(i * 0.61, 1.0))) * 0.55
+			var turn: float = i * 2.4
+			var height: float = 1.0 - (i + 0.5) / 7.0
+			dot.position = Vector3(cos(turn) * sqrt(1.0 - height * height), height, sin(turn) * sqrt(1.0 - height * height)) * 0.55
 			body.add_child(dot)
 	else:
 		body.add_child(mesh)
