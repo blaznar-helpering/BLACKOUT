@@ -73,7 +73,14 @@ func _process(delta: float) -> void:
 		cold_tick = 0.0
 	var sky_env: Environment = game.night_environment
 	if sky_env != null:
-		sky_env.background_color = sky_env.background_color.lerp(Color(0.02, 0.03, 0.05) if is_night() else Color(0.16, 0.2, 0.23), delta * 0.5)
+		var sky_material: ShaderMaterial = game.sky_material
+		var target := 1.0 if is_night() else 0.0
+		var current: float = float(sky_material.get_meta("night", 0.0))
+		# Step the sky rarely so its lighting is not rebuilt every frame.
+		if absf(target - current) > 0.01:
+			current = move_toward(current, target, delta * 0.2)
+			sky_material.set_meta("night", current)
+			sky_material.set_shader_parameter("night", snappedf(current, 0.1))
 		sky_env.ambient_light_energy = lerpf(sky_env.ambient_light_energy, 0.55 if is_night() else 1.5, delta * 0.5)
 	info.text = ("NIGHT - %s" % ("WARM" if warm else "FREEZING! FIND FIRE OR SHELTER")) if is_night() else "DAY"
 	if fishing > 0:

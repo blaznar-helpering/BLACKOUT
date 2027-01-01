@@ -12,6 +12,8 @@ var walk := 0.0
 var swing := 0.0
 var was_on_floor := true
 var thud: AudioStreamPlayer
+var footstep: AudioStreamPlayer
+var last_stride := 0
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -61,6 +63,10 @@ func _ready() -> void:
 	thud = AudioStreamPlayer.new()
 	thud.stream = _thud_sound()
 	add_child(thud)
+	footstep = AudioStreamPlayer.new()
+	footstep.stream = preload("res://scripts/sound.gd").step()
+	footstep.volume_db = -6.0
+	add_child(footstep)
 
 func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -134,6 +140,11 @@ func _physics_process(delta: float) -> void:
 	if grounded and speed > 0.4:
 		walk += delta * speed * 2.0
 	var amount := minf(speed / 4.0, 1.0)
+	var stride := int(walk / PI)
+	if stride != last_stride and grounded and speed > 0.4:
+		last_stride = stride
+		footstep.pitch_scale = randf_range(0.85, 1.15)
+		footstep.play()
 	var step := sin(walk) * amount
 	swing = maxf(0.0, swing - delta * 3.0)
 	for i in range(2):

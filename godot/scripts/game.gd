@@ -33,6 +33,10 @@ const BODY_SCRIPT := preload("res://scripts/body.gd")
 const PROPS := preload("res://scripts/props.gd")
 const ULTRA := preload("res://scripts/ultra.gd")
 const TEXTURES := preload("res://scripts/textures.gd")
+const DECOR := preload("res://scripts/decor.gd")
+const UI := preload("res://scripts/ui.gd")
+const SOUND := preload("res://scripts/sound.gd")
+var sky_material: ShaderMaterial
 var survival: Node3D
 var body_model: Node3D
 var night_environment: Environment
@@ -44,6 +48,9 @@ func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	get_tree().root.theme = UI.theme()
+	UI.overlay(self, preload("res://shaders/post.gdshader"), 0)
+	add_child(SOUND.ambient(chapter >= 2))
 	_spawn_player()
 	body_model = BODY_SCRIPT.new()
 	player.add_child(body_model)
@@ -74,11 +81,14 @@ func _ready() -> void:
 		survival = SURVIVAL_SCRIPT.new()
 		add_child(survival)
 		survival.setup(self)
+		DECOR.forest(self, SaveManager.get_graphics_preset())
 		if SaveManager.get_graphics_preset() == "Ultra":
 			ULTRA.forest(self)
 		_restore_structures()
 	else:
 		await _build_facility_map()
+		DECOR.facility(self)
+		DECOR.dust(player)
 		_build_spawn_console()
 		_build_spawn_rear_hub()
 		_build_chapter_objectives()
@@ -269,9 +279,7 @@ func _build_chapter_two_world() -> void:
 			var z := 12.0 - i * 18.0
 			var height := 10.0 + float((i * 7) % 5)
 			var cliff := MeshInstance3D.new()
-			var mesh := BoxMesh.new()
-			mesh.size = Vector3(10.0 + float(i % 3) * 3.0, height, 16.0)
-			cliff.mesh = mesh
+			cliff.mesh = DECOR.rock(Vector3(10.0 + float(i % 3) * 3.0, height, 20.0), i * 7 + int(side) + 3)
 			cliff.position = Vector3(side * (15.0 + float(i % 2) * 2.0), height * 0.5 - 0.2, z)
 			cliff.material_override = rock
 			add_child(cliff)
@@ -321,6 +329,13 @@ func _build_chapter_two_world() -> void:
 	night_environment = env
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(env)
+	sky_material = ShaderMaterial.new()
+	sky_material.shader = preload("res://shaders/sky.gdshader")
+	var sky_resource := Sky.new()
+	sky_resource.sky_material = sky_material
+	sky_resource.radiance_size = Sky.RADIANCE_SIZE_32
+	env.sky = sky_resource
+	env.background_mode = Environment.BG_SKY
 	sky.environment = env
 	add_child(sky)
 	await get_tree().process_frame
@@ -393,10 +408,6 @@ func _build_hud() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.01, 0.025, 0.035, 0.78)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
 	layer.add_child(panel)
 	var hud_stack := VBoxContainer.new()
 	hud_stack.add_theme_constant_override("separation", 5)
@@ -404,10 +415,7 @@ func _build_hud() -> void:
 	hud_label = Label.new()
 	var chapter_number := int(SaveManager.current_save.get("chapter", 1))
 	var chapter_title := "CHAPTER 02  //  THE OUTSIDE" if chapter_number >= 2 else "CHAPTER 01  //  THE INCIDENT"
-	if mobile_controls:
-		hud_label.text = chapter_title + "\nLEFT STICK: MOVE   DRAG RIGHT: LOOK"
-	else:
-		hud_label.text = chapter_title + "\nWASD / ARROWS: MOVE     ESC: PAUSE"
+	hud_label.text = chapter_title
 	hud_label.add_theme_color_override("font_color", Color(0.82, 0.79, 0.70))
 	hud_stack.add_child(hud_label)
 	objective_label = Label.new()
