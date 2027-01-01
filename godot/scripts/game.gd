@@ -36,6 +36,7 @@ var survival: Node3D
 var body_model: Node3D
 var night_environment: Environment
 var death_reason := ""
+var leaving := false
 var torch_light: SpotLight3D
 
 func _ready() -> void:
@@ -81,7 +82,7 @@ func _ready() -> void:
 		_build_spawn_rear_hub()
 		_build_chapter_objectives()
 		for i in range(6):
-			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 6.0), i % 3 == 0, Color(0.3, 0.2, 0.1))
+			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 6.0), i % 3 == 0, Color(0.16, 0.17, 0.18))
 	var preview := get_node_or_null("ArrivalPreview")
 	if is_instance_valid(preview):
 		preview.queue_free()
@@ -119,6 +120,11 @@ func _process(delta: float) -> void:
 		status_message_time = maxf(0.0, status_message_time - delta)
 		if status_message_time == 0.0 and is_instance_valid(status_message_label):
 			status_message_label.text = ""
+	if is_instance_valid(player) and player.global_position.y < -6.0:
+		var back_z: float = clampf(player.global_position.z, -270.0, 0.0) if int(SaveManager.current_save.get("chapter", 1)) >= 2 else 0.0
+		player.global_position = Vector3(0, 0.2, back_z)
+		player.velocity = Vector3.ZERO
+		player.set("fall_tracking", false)
 	if not paused:
 		if int(SaveManager.current_save.get("chapter", 1)) >= 2:
 			_update_exhaustion(delta)
@@ -147,9 +153,9 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.008, 0.014, 0.022)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.34, 0.30, 0.24)
+	environment.ambient_light_color = Color(0.42, 0.43, 0.45)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	environment.ambient_light_energy = 0.18 * brightness
+	environment.ambient_light_energy = 1.2 * brightness
 	world.environment = environment
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(environment)
@@ -204,14 +210,14 @@ func _build_spawn_console() -> void:
 	add_child(console)
 	var screen := MeshInstance3D.new()
 	var screen_mesh := BoxMesh.new()
-	screen_mesh.size = Vector3(1.65, 1.55, 0.08)
+	screen_mesh.size = Vector3(1.1, 0.65, 0.08)
 	screen.mesh = screen_mesh
 	screen.position = Vector3(0.0, 1.35, -2.88)
-	screen.material_override = _material(Color(0.18, 0.12, 0.065), 0.35, 0.3, Color(0.42, 0.16, 0.025))
+	screen.material_override = _material(Color(0.03, 0.07, 0.08), 0.35, 0.3, Color(0.02, 0.09, 0.1))
 	add_child(screen)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 2.0, -2.4)
-	lamp.light_color = Color(0.78, 0.58, 0.34)
+	lamp.light_color = Color(0.6, 0.8, 0.85)
 	lamp.light_energy = 0.55
 	lamp.omni_range = 4.0
 	add_child(lamp)
@@ -221,21 +227,18 @@ func _build_spawn_rear_hub() -> void:
 	var floor_mat := _material(Color(0.075, 0.105, 0.12), 0.32, 0.5)
 	var wall_mat := _material(Color(0.095, 0.13, 0.145), 0.25, 0.78)
 	var metal := _material(Color(0.025, 0.042, 0.052), 0.7, 0.32)
-	var glow := _material(Color(0.32, 0.18, 0.07), 0.25, 0.4, Color(0.52, 0.18, 0.025))
+	var glow := _material(Color(0.14, 0.17, 0.18), 0.1, 0.5, Color(0.12, 0.17, 0.2))
 	_add_box(self, "RearHubFloor", Vector3(8.0, 0.32, 28.0), Vector3(0, -0.2, 22.0), floor_mat, true)
 	_add_box(self, "RearHubCeiling", Vector3(8.0, 0.28, 28.0), Vector3(0, 4.72, 22.0), metal)
-	_add_box(self, "RearHubLeftWall", Vector3(0.3, 5.0, 28.0), Vector3(-4.0, 2.3, 22.0), wall_mat, true)
-	_add_box(self, "RearHubRightWall", Vector3(0.3, 5.0, 28.0), Vector3(4.0, 2.3, 22.0), wall_mat, true)
 	_add_box(self, "RearHubBackWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, 36.0), wall_mat, true)
 	_add_box(self, "RearHubBulkheadFrame", Vector3(3.8, 4.2, 0.35), Vector3(0, 2.1, 35.6), metal)
-	_add_box(self, "RearHubDoorGlow", Vector3(2.8, 0.08, 0.08), Vector3(0, 3.6, 35.38), glow)
 	for i in range(7):
 		var z := 10.0 + i * 4.0
 		_add_box(self, "RearHubCeilingRib_%d" % i, Vector3(7.7, 0.12, 0.22), Vector3(0, 4.48, z), metal)
 		_add_box(self, "RearHubFloorLight_%d" % i, Vector3(0.12, 0.035, 2.2), Vector3(-3.55, 0.0, z), glow)
 		_add_box(self, "RearHubFloorLightR_%d" % i, Vector3(0.12, 0.035, 2.2), Vector3(3.55, 0.0, z), glow)
 	for i in range(3):
-		var pillar_z := 13.0 + i * 8.0
+		var pillar_z: float = [15.0, 21.0, 25.0][i]
 		_add_box(self, "RearHubPillarL_%d" % i, Vector3(0.48, 4.6, 0.6), Vector3(-3.55, 2.2, pillar_z), metal)
 		_add_box(self, "RearHubPillarR_%d" % i, Vector3(0.48, 4.6, 0.6), Vector3(3.55, 2.2, pillar_z), metal)
 	var alarm := OmniLight3D.new()
@@ -253,8 +256,7 @@ func _build_chapter_two_world() -> void:
 	var bark := _material(Color(0.095, 0.068, 0.045), 0.0, 0.95)
 	var foliage := _material(Color(0.035, 0.075, 0.052), 0.0, 1.0)
 	var trail := _material(Color(0.16, 0.14, 0.105), 0.0, 1.0)
-	var warm := _material(Color(0.34, 0.19, 0.075), 0.1, 0.6, Color(0.26, 0.09, 0.018))
-	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -275), ground, true)
+	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -135), ground, true)
 	await get_tree().process_frame
 	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 294), Vector3(0, -0.08, -137), trail)
 	await get_tree().process_frame
@@ -301,15 +303,22 @@ func _build_chapter_two_world() -> void:
 	await get_tree().process_frame
 	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -283.6), darken_material())
 	await get_tree().process_frame
-	_add_box(self, "DoorSeal", Vector3(2.4, 0.12, 0.12), Vector3(0, 4.3, -283.25), warm)
-	await get_tree().process_frame
+	for wall in [[Vector3(0.5, 12, 300), Vector3(-9.8, 5, -136)], [Vector3(0.5, 12, 300), Vector3(9.8, 5, -136)], [Vector3(20, 12, 0.5), Vector3(0, 5, 12.4)], [Vector3(20, 12, 0.5), Vector3(0, 5, -284.5)]]:
+		var barrier := StaticBody3D.new()
+		barrier.position = wall[1]
+		var barrier_shape := CollisionShape3D.new()
+		var barrier_box := BoxShape3D.new()
+		barrier_box.size = wall[0]
+		barrier_shape.shape = barrier_box
+		barrier.add_child(barrier_shape)
+		add_child(barrier)
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.018, 0.026, 0.028)
+	env.background_color = Color(0.16, 0.2, 0.23)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.22, 0.25, 0.20)
-	env.ambient_light_energy = 0.72
+	env.ambient_light_color = Color(0.5, 0.55, 0.52)
+	env.ambient_light_energy = 1.5
 	night_environment = env
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(env)
@@ -319,7 +328,7 @@ func _build_chapter_two_world() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, -28, 0)
 	moon.light_color = Color(0.55, 0.62, 0.58)
-	moon.light_energy = 0.42
+	moon.light_energy = 1.1
 	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
 	add_child(moon)
 	await get_tree().process_frame
@@ -373,7 +382,7 @@ func _spawn_player() -> void:
 	elif not data.is_empty():
 		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
 		# Recover safely if an older save stored a position outside the built level.
-		if absf(saved.x) <= 3.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -64.0 and saved.z <= 32.0:
+		if absf(saved.x) <= 14.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -90.0 and saved.z <= 35.0:
 			spawn = saved
 	player.position = spawn
 	if data.is_empty() or spawn == Vector3.ZERO:
@@ -554,7 +563,7 @@ func _build_chapter_objectives() -> void:
 		card_mesh.size = Vector3(0.62, 0.06, 0.38)
 		card.mesh = card_mesh
 		card.position = Vector3(0.0, 0.18, 0.0)
-		card.material_override = _material(Color(0.42, 0.29, 0.12), 0.45, 0.32, Color(0.22, 0.09, 0.018))
+		card.material_override = _material(Color(0.1, 0.45, 0.5), 0.2, 0.4, Color(0.05, 0.3, 0.35))
 		pickup.add_child(card)
 		var card_label := Label3D.new()
 		card_label.text = "SECURITY"
@@ -567,30 +576,22 @@ func _build_chapter_objectives() -> void:
 		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
 	var exit_zone := Area3D.new()
 	exit_zone.name = "ChapterExitTrigger"
-	exit_zone.position = Vector3(0.0, 1.0, -60.0)
+	exit_zone.position = Vector3(0.0, 1.0, -93.0)
 	exit_zone.collision_layer = 0
 	exit_zone.collision_mask = 1
 	var exit_shape := CollisionShape3D.new()
 	var exit_box := BoxShape3D.new()
-	exit_box.size = Vector3(4.0, 3.0, 3.0)
+	exit_box.size = Vector3(7.6, 3.0, 5.0)
 	exit_shape.shape = exit_box
 	exit_zone.add_child(exit_shape)
 	add_child(exit_zone)
 	exit_zone.body_entered.connect(_on_exit_body_entered)
-	var terminal := MeshInstance3D.new()
-	terminal.name = "ExitAccessTerminal"
-	var terminal_mesh := BoxMesh.new()
-	terminal_mesh.size = Vector3(1.4, 2.1, 0.18)
-	terminal.mesh = terminal_mesh
-	terminal.position = Vector3(2.3, 1.05, -62.0)
-	terminal.material_override = _material(Color(0.09, 0.075, 0.055), 0.6, 0.35, Color(0.18, 0.07, 0.012))
-	add_child(terminal)
-	var terminal_light := OmniLight3D.new()
-	terminal_light.position = Vector3(2.3, 2.0, -61.6)
-	terminal_light.light_color = Color(0.78, 0.48, 0.20)
-	terminal_light.light_energy = 0.45
-	terminal_light.omni_range = 4.0
-	add_child(terminal_light)
+	var sign_label := Label3D.new()
+	sign_label.text = "EXIT"
+	sign_label.font_size = 96
+	sign_label.pixel_size = 0.008
+	sign_label.position = Vector3(0.0, 3.0, -96.0)
+	add_child(sign_label)
 
 func _on_keycard_body_entered(body: Node3D, pickup: Area3D) -> void:
 	if body != player:
@@ -614,8 +615,19 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	SaveManager.set_objective_state("reach_exit", true)
 	SaveManager.set_world_flag("chapter_1_complete", true)
 	SaveManager.set_checkpoint(2, "The Outside", "forest_entry", Vector3(0, 0, 0))
-	_set_status_message("CHAPTER 01 COMPLETE — ENTERING THE OUTSIDE")
-	get_tree().reload_current_scene()
+	if leaving:
+		return
+	leaving = true
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(fade)
+	var tween := create_tween()
+	tween.tween_property(fade, "color:a", 1.0, 0.7)
+	tween.tween_callback(func() -> void: get_tree().reload_current_scene.call_deferred())
 
 func _refresh_objective_hud() -> void:
 	if not is_instance_valid(objective_label):

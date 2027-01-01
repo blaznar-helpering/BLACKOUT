@@ -32,7 +32,7 @@ var floor_mat: Material
 func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) -> Material:
 	var material := ShaderMaterial.new()
 	material.shader = surface_shader
-	material.set_shader_parameter("base_color", color)
+	material.set_shader_parameter("base_color", Color(color.r * 2.0, color.g * 2.0, color.b * 2.0))
 	material.set_shader_parameter("metalness", metallic)
 	material.set_shader_parameter("surface_roughness", roughness)
 	material.set_shader_parameter("glow_color", glow)
@@ -42,9 +42,9 @@ func _build_materials() -> void:
 	concrete = _mat(Color(0.105, 0.145, 0.16), 0.22, 0.78)
 	floor_mat = _mat(Color(0.065, 0.09, 0.105), 0.35, 0.48)
 	dark_metal = _mat(Color(0.022, 0.035, 0.045), 0.72, 0.34)
-	trim = _mat(Color(0.16, 0.12, 0.085), 0.62, 0.38)
-	indicator = _mat(Color(0.32, 0.19, 0.075), 0.25, 0.42, Color(0.48, 0.16, 0.025))
-	glass = _mat(Color(0.10, 0.095, 0.075), 0.48, 0.24, Color(0.08, 0.045, 0.012))
+	trim = _mat(Color(0.13, 0.14, 0.15), 0.62, 0.38)
+	indicator = _mat(Color(0.14, 0.17, 0.18), 0.1, 0.5, Color(0.22, 0.27, 0.3))
+	glass = _mat(Color(0.07, 0.1, 0.11), 0.48, 0.24, Color(0.01, 0.025, 0.03))
 
 func _box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid := false) -> void:
 	pending_boxes.append([parent, label, size, pos, material, solid])
@@ -68,6 +68,12 @@ func _create_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, mat
 		body.add_child(shape_node)
 		parent.add_child(body)
 
+func _in_doorway(z: float) -> bool:
+	for center in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0]:
+		if absf(z - float(center)) < 1.8:
+			return true
+	return false
+
 func _room_shell(center_x: float, center_z: float, room_name: String, width := 10.0, depth := 12.0) -> void:
 	var left := center_x - width * 0.5
 	var right := center_x + width * 0.5
@@ -81,17 +87,20 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	_box(self, room_name + "_BackWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, back), concrete, true)
 	_box(self, room_name + "_FrontWall", Vector3(width, 5.0, 0.28), Vector3(center_x, 2.3, front), concrete, true)
 	# Open a proper doorway in the wall facing the central spine.
+	# Floor across the threshold, so there is no gap between corridor and room.
+	_box(self, room_name + "_Threshold", Vector3(0.9, 0.3, 3.0), Vector3(-4.25 if center_x < 0.0 else 4.25, -0.2, center_z), floor_mat, true)
 	_box(self, room_name + "_DoorLintel", Vector3(0.28, 1.25, 3.0), Vector3(inward_x, 4.15, center_z), trim)
-	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete)
-	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete)
+	_box(self, room_name + "_DoorNear", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z + (depth + 3.0) * 0.25), concrete, true)
+	_box(self, room_name + "_DoorFar", Vector3(0.28, 3.75, maxf(0.5, (depth - 3.0) * 0.5)), Vector3(inward_x, 1.875, center_z - (depth + 3.0) * 0.25), concrete, true)
 	_box(self, room_name + "_Sign", Vector3(0.08, 0.42, 2.8), Vector3(inward_x + (0.18 if center_x < 0.0 else -0.18), 3.45, center_z), dark_metal)
 	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), indicator)
 
 func _build_central_spine() -> void:
 	_box(self, "SpineFloor", Vector3(8.0, 0.3, 152.0), Vector3(0, -0.2, -21), floor_mat, true)
 	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 152.0), Vector3(0, 4.75, -21), dark_metal)
-	# Leave three wide openings on each side so the player can enter the room wings.
-	var wall_sections := [[51.0, 25.0], [23.0, 7.0], [1.0, -5.0], [-13.0, -23.0], [-31.0, -41.0], [-49.0, -65.0], [-67.0, -77.0], [-83.0, -93.0]]
+	# One 3 m opening per room, plus a closed end wall.
+	var wall_sections := [[36.0, 30.5], [27.5, 12.5], [9.5, -7.5], [-10.5, -25.5], [-28.5, -43.5], [-46.5, -65.5], [-68.5, -83.5], [-86.5, -96.5]]
+	_box(self, "SpineEndWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, -96.8), concrete, true)
 	for section in wall_sections:
 		var middle: float = (float(section[0]) + float(section[1])) * 0.5
 		var length: float = absf(float(section[0]) - float(section[1]))
@@ -99,12 +108,12 @@ func _build_central_spine() -> void:
 		_box(self, "SpineRightWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(4, 2.3, middle), concrete, true)
 	for i in range(24):
 		var z := -i * 4.0 - 2.0
+		if _in_doorway(z):
+			continue
 		_box(self, "SpineRibL_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(-3.78, 2.25, z), trim)
 		_box(self, "SpineRibR_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(3.78, 2.25, z), trim)
 		_box(self, "SpineCeilingPanel_%02d" % i, Vector3(2.2, 0.1, 1.4), Vector3(0, 4.57, z), dark_metal)
 		_box(self, "SpineLight_%02d" % i, Vector3(0.12, 0.06, 2.0), Vector3(0, 4.42, z), indicator)
-	_box(self, "SpineEndBulkhead", Vector3(3.6, 3.8, 0.4), Vector3(0, 1.8, -96.5), dark_metal)
-	_box(self, "SpineEndStatus", Vector3(2.4, 0.08, 0.08), Vector3(0, 3.25, -96.25), indicator)
 
 func _build_side_wings() -> void:
 	# Three large functional spaces branch off each side of the main corridor.
@@ -126,6 +135,15 @@ func _build_side_wings() -> void:
 	]
 	for room in rooms:
 		_room_shell(float(room[0]), float(room[1]), str(room[2]))
+		var x: float = signf(float(room[0])) * 4.3
+		_box(self, str(room[2]) + "_FloorJoin", Vector3(0.7, 0.3, 12.0), Vector3(x, -0.2, float(room[1])), floor_mat, true)
+		_box(self, str(room[2]) + "_CeilingJoin", Vector3(0.7, 0.25, 12.0), Vector3(x, 4.75, float(room[1])), dark_metal)
+		var room_light := OmniLight3D.new()
+		room_light.position = Vector3(float(room[0]), 3.9, float(room[1]))
+		room_light.light_color = Color(0.75, 0.72, 0.65)
+		room_light.light_energy = 0.7 * brightness
+		room_light.omni_range = 8.5
+		add_child(room_light)
 
 func _build_room_furnishings() -> void:
 	# Security checkpoint: desks, equipment racks and a lit status wall.
@@ -189,7 +207,8 @@ func _build_room_furnishings() -> void:
 		var z := -i * 5.0 - 2.5
 		_box(self, "LeftCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(-3.65, 0.05, z), dark_metal)
 		_box(self, "RightCableChannel_%d" % i, Vector3(0.18, 0.22, 2.8), Vector3(3.65, 0.05, z), dark_metal)
-		_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
+		if not _in_doorway(z):
+			_box(self, "WarningPanel_%d" % i, Vector3(0.06, 0.5, 0.9), Vector3(-3.78, 2.7, z), indicator)
 
 
 	# New deep-wing spaces: archive stacks, generator hardware, wash-down frames and specimen lockers.
@@ -220,7 +239,7 @@ func _build_lighting() -> void:
 	for i in range(0, light_positions.size(), step):
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0, 3.9, light_positions[i])
-		lamp.light_color = Color(0.78, 0.62, 0.40)
+		lamp.light_color = Color(0.82, 0.85, 0.9)
 		lamp.light_energy = 0.58 * brightness
 		lamp.omni_range = 9.0
 		lamp.shadow_enabled = false
@@ -228,21 +247,30 @@ func _build_lighting() -> void:
 	# The new deep wing has its own low amber work lights.
 	var archive_light := OmniLight3D.new()
 	archive_light.position = Vector3(-9.5, 3.8, -67.0)
-	archive_light.light_color = Color(0.72, 0.48, 0.25)
+	archive_light.light_color = Color(0.75, 0.8, 0.85)
 	archive_light.light_energy = 0.38 * brightness
 	archive_light.omni_range = 8.0
 	add_child(archive_light)
 	var power_light := OmniLight3D.new()
 	power_light.position = Vector3(9.5, 3.8, -85.0)
-	power_light.light_color = Color(0.78, 0.57, 0.32)
+	power_light.light_color = Color(0.78, 0.82, 0.86)
 	power_light.light_energy = 0.46 * brightness
 	power_light.omni_range = 8.0
 	add_child(power_light)
 	# A warmer light in the medical wing makes rooms visually distinct.
 	var medical_light := OmniLight3D.new()
 	medical_light.position = Vector3(-9.5, 3.8, -27.0)
-	medical_light.light_color = Color(0.78, 0.66, 0.48)
+	medical_light.light_color = Color(0.85, 0.9, 0.9)
 	medical_light.light_energy = 0.42 * brightness
 	medical_light.omni_range = 8.0
 	add_child(medical_light)
 
+	# Dim lamps for the two rear room pairs.
+	for x in [-9.5, 9.5]:
+		for z in [11.0, 29.0]:
+			var rear := OmniLight3D.new()
+			rear.position = Vector3(x, 3.8, z)
+			rear.light_color = Color(0.82, 0.85, 0.9)
+			rear.light_energy = 0.4 * brightness
+			rear.omni_range = 8.0
+			add_child(rear)

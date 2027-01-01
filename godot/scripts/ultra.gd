@@ -7,7 +7,7 @@ static func environment(env: Environment) -> void:
 	env.glow_bloom = 0.15
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.09, 0.12, 0.13)
-	env.fog_density = 0.022
+	env.fog_density = 0.012
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 
 static func forest(parent: Node3D) -> void:

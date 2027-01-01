@@ -15,7 +15,7 @@ void fragment() {
     float detail = 1.0 - smoothstep(4.0, 15.0, length(VERTEX));
     float variation = broad * 0.035 + grain * 0.025 * detail;
     ALBEDO = base_color.rgb * (1.0 + variation);
-    METALLIC = metalness;
+    METALLIC = metalness * 0.15; // metals turn black without reflections
     ROUGHNESS = clamp(surface_roughness + variation, 0.06, 1.0);
-    EMISSION = glow_color.rgb * 1.5;
+    EMISSION = glow_color.rgb * 0.45;
 }
