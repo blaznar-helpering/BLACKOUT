@@ -32,6 +32,7 @@ func _shot(game: Node, name: String, pos: Vector3, yaw: float, pitch: float) -> 
 func _run() -> void:
 	await _wait(0.5)
 	var saves := root.get_node("SaveManager")
+	saves.set_setting("graphics_preset", "Ultra")
 	saves.new_game()
 	saves.current_save["inventory"] = {"security_keycard": 1, "timber": 40}
 	saves.save_game()
@@ -43,7 +44,7 @@ func _run() -> void:
 	await _shot(game, "04_room_doorway", Vector3(-6, 0.1, -27), -PI * 0.5, -0.5)
 	await _shot(game, "05_corridor_end", Vector3(0, 0.1, -86), 0.0, 0.0)
 	await _shot(game, "06_rear", Vector3(0, 0.1, 20), PI, 0.0)
-	game._on_exit_body_entered(game.player)
+	game.player.global_position = Vector3(0, 0.1, -93)
 	await _wait(3.0)
 	game = await _ready_game()
 	print("AFTER EXIT chapter=%s pos=%s floor=%s" % [saves.current_save["chapter"], game.player.global_position, game.player.is_on_floor()])

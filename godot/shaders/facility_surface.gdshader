@@ -17,5 +17,5 @@ void fragment() {
     ALBEDO = base_color.rgb * (1.0 + variation);
     METALLIC = metalness;
     ROUGHNESS = clamp(surface_roughness + variation, 0.06, 1.0);
-    EMISSION = glow_color.rgb * 1.5;
+    EMISSION = glow_color.rgb * 0.45;
 }

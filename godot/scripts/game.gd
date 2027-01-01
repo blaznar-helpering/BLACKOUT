@@ -147,9 +147,9 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.008, 0.014, 0.022)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.34, 0.30, 0.24)
+	environment.ambient_light_color = Color(0.42, 0.43, 0.45)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	environment.ambient_light_energy = 0.18 * brightness
+	environment.ambient_light_energy = 0.85 * brightness
 	world.environment = environment
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(environment)
@@ -204,10 +204,10 @@ func _build_spawn_console() -> void:
 	add_child(console)
 	var screen := MeshInstance3D.new()
 	var screen_mesh := BoxMesh.new()
-	screen_mesh.size = Vector3(1.65, 1.55, 0.08)
+	screen_mesh.size = Vector3(1.1, 0.65, 0.08)
 	screen.mesh = screen_mesh
 	screen.position = Vector3(0.0, 1.35, -2.88)
-	screen.material_override = _material(Color(0.18, 0.12, 0.065), 0.35, 0.3, Color(0.42, 0.16, 0.025))
+	screen.material_override = _material(Color(0.03, 0.07, 0.08), 0.35, 0.3, Color(0.02, 0.09, 0.1))
 	add_child(screen)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 2.0, -2.4)

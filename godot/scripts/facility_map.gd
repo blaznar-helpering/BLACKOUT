@@ -114,8 +114,6 @@ func _build_central_spine() -> void:
 		_box(self, "SpineRibR_%02d" % i, Vector3(0.18, 4.8, 0.3), Vector3(3.78, 2.25, z), trim)
 		_box(self, "SpineCeilingPanel_%02d" % i, Vector3(2.2, 0.1, 1.4), Vector3(0, 4.57, z), dark_metal)
 		_box(self, "SpineLight_%02d" % i, Vector3(0.12, 0.06, 2.0), Vector3(0, 4.42, z), indicator)
-	_box(self, "SpineEndBulkhead", Vector3(3.6, 3.8, 0.4), Vector3(0, 1.8, -96.5), dark_metal)
-	_box(self, "SpineEndStatus", Vector3(2.4, 0.08, 0.08), Vector3(0, 3.25, -96.25), indicator)
 
 func _build_side_wings() -> void:
 	# Three large functional spaces branch off each side of the main corridor.
@@ -137,6 +135,15 @@ func _build_side_wings() -> void:
 	]
 	for room in rooms:
 		_room_shell(float(room[0]), float(room[1]), str(room[2]))
+		var x: float = signf(float(room[0])) * 4.3
+		_box(self, str(room[2]) + "_FloorJoin", Vector3(0.7, 0.3, 12.0), Vector3(x, -0.2, float(room[1])), floor_mat, true)
+		_box(self, str(room[2]) + "_CeilingJoin", Vector3(0.7, 0.25, 12.0), Vector3(x, 4.75, float(room[1])), dark_metal)
+		var room_light := OmniLight3D.new()
+		room_light.position = Vector3(float(room[0]), 3.9, float(room[1]))
+		room_light.light_color = Color(0.75, 0.72, 0.65)
+		room_light.light_energy = 0.7 * brightness
+		room_light.omni_range = 8.5
+		add_child(room_light)
 
 func _build_room_furnishings() -> void:
 	# Security checkpoint: desks, equipment racks and a lit status wall.
