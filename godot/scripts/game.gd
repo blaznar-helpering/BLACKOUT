@@ -28,12 +28,23 @@ var health_label: Label
 var survival_label: Label
 var building_panel: PanelContainer
 var placed_structures: Array = []
+const SURVIVAL_SCRIPT := preload("res://scripts/survival.gd")
+const BODY_SCRIPT := preload("res://scripts/body.gd")
+const PROPS := preload("res://scripts/props.gd")
+const ULTRA := preload("res://scripts/ultra.gd")
+var survival: Node3D
+var body_model: Node3D
+var night_environment: Environment
+var death_reason := ""
+var torch_light: SpotLight3D
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
 		SaveManager.load_game()
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
 	_spawn_player()
+	body_model = BODY_SCRIPT.new()
+	player.add_child(body_model)
 	# Keep the camera active while preventing movement before collision exists.
 	player.set_physics_process(false)
 	player.set_process_input(false)
@@ -58,12 +69,19 @@ func _ready() -> void:
 			return
 		_build_chapter_two_objectives()
 		_build_survival_supplies()
+		survival = SURVIVAL_SCRIPT.new()
+		add_child(survival)
+		survival.setup(self)
+		if SaveManager.get_graphics_preset() == "Ultra":
+			ULTRA.forest(self)
 		_restore_structures()
 	else:
 		await _build_facility_map()
 		_build_spawn_console()
 		_build_spawn_rear_hub()
 		_build_chapter_objectives()
+		for i in range(6):
+			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 6.0), i % 3 == 0, Color(0.3, 0.2, 0.1))
 	var preview := get_node_or_null("ArrivalPreview")
 	if is_instance_valid(preview):
 		preview.queue_free()
@@ -133,6 +151,8 @@ func _build_environment() -> void:
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
 	environment.ambient_light_energy = 0.18 * brightness
 	world.environment = environment
+	if SaveManager.get_graphics_preset() == "Ultra":
+		ULTRA.environment(environment)
 	add_child(world)
 
 func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK) -> Material:
@@ -254,7 +274,7 @@ func _build_chapter_two_world() -> void:
 		# Tree trunks and canopies create a forest corridor.
 		for i in range(42):
 			var z := 8.0 - float(i) * 6.8
-			var x := side * (8.5 + float((i * 5) % 4) * 1.4)
+			var x: float = float(side) * (8.5 + float((i * 5) % 4) * 1.4)
 			var trunk := MeshInstance3D.new()
 			var trunk_mesh := CylinderMesh.new()
 			trunk_mesh.top_radius = 0.22
@@ -290,6 +310,9 @@ func _build_chapter_two_world() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.22, 0.25, 0.20)
 	env.ambient_light_energy = 0.72
+	night_environment = env
+	if SaveManager.get_graphics_preset() == "Ultra":
+		ULTRA.environment(env)
 	sky.environment = env
 	add_child(sky)
 	await get_tree().process_frame
@@ -399,6 +422,19 @@ func _build_hud() -> void:
 		hud_stack.add_child(survival_label)
 		_update_survival()
 	_build_inventory_hud(layer)
+	torch_light = ULTRA.flashlight(player.get_node("Camera3D"))
+	torch_light.shadow_enabled = SaveManager.get_graphics_preset() == "Ultra"
+	var light_button := Button.new()
+	light_button.text = "LIGHT"
+	light_button.anchor_left = 1.0
+	light_button.anchor_right = 1.0
+	light_button.offset_left = -150
+	light_button.offset_right = -18
+	light_button.offset_top = 240
+	light_button.offset_bottom = 284
+	light_button.add_to_group("touch_ui")
+	light_button.pressed.connect(func() -> void: torch_light.visible = not torch_light.visible)
+	layer.add_child(light_button)
 	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
 		_build_construction_hud(layer)
 	# Add touch controls last so they render above every other HUD element.
@@ -486,8 +522,15 @@ func _use_focused_object() -> void:
 		_set_status_message("NOTHING IN REACH")
 		return
 	var target := hit.get("collider") as Node
+	body_model.swing_hands()
 	if target != null and target.is_in_group("resource_node"):
 		_gather(target)
+	elif target != null and target.is_in_group("survival_use"):
+		survival.use(target)
+	elif target != null and target.is_in_group("log"):
+		survival.give("timber", 1)
+		target.queue_free()
+		_set_status_message("PICKED UP A LOG  +1 TIMBER")
 	elif target != null and target.is_in_group("interactable"):
 		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
 	else:
@@ -962,7 +1005,30 @@ func _build_survival_supplies() -> void:
 		if i % 2 == 0:
 			_make_resource("water", "SPRING", Vector3(-side * 5.0, 0.15, z - 12.0), Vector3(2.0, 0.3, 2.0), Color(0.08, 0.22, 0.28), 5, 30.0)
 
-func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, color: Color, uses: int, regrow: float) -> void:
+func _fell_tree(tree: Node3D) -> void:
+	var home := tree.position
+	var shape := tree.get_child(0) as CollisionShape3D
+	shape.set_deferred("disabled", true)
+	var inward := -signf(home.x)
+	var fall := create_tween()
+	fall.tween_property(tree, "rotation:z", -inward * PI * 0.5, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_callback(func() -> void:
+		tree.visible = false
+		for i in range(3):
+			var wood_log: RigidBody3D = PROPS.spawn(self, Vector3(home.x + inward * (0.8 + i * 0.8), 1.0, home.z), true, Color(0.28, 0.17, 0.08))
+			wood_log.rotation.x = PI * 0.5
+			wood_log.scale = Vector3.ONE
+			wood_log.add_to_group("log")
+	)
+	get_tree().create_timer(float(tree.get_meta("regrow")), false).timeout.connect(func() -> void:
+		if is_instance_valid(tree):
+			tree.rotation.z = 0.0
+			tree.visible = true
+			shape.disabled = false
+			tree.set_meta("uses", tree.get_meta("max_uses"))
+	)
+
+func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, color: Color, uses: int, regrow: float) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = pos
 	body.add_to_group("resource_node")
@@ -997,8 +1063,12 @@ func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, co
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	body.add_child(label)
 	add_child(body)
+	return body
 
 func _gather(target: Node) -> void:
+	if target.is_in_group("pond"):
+		survival.use_pond()
+		return
 	var uses := int(target.get_meta("uses"))
 	if uses <= 0:
 		_set_status_message("EMPTY. COME BACK LATER")
@@ -1011,14 +1081,12 @@ func _gather(target: Node) -> void:
 			_update_survival()
 			_set_status_message("ATE BERRIES  +8 FOOD")
 		"water":
-			hydration = minf(100.0, hydration + 12.0)
-			_update_survival()
-			_set_status_message("DRANK WATER  +12")
+			survival.drink_dirty()
 		"timber":
-			var inv: Dictionary = SaveManager.current_save.get("inventory", {})
-			SaveManager.set_inventory_item("timber", int(inv.get("timber", 0)) + 1)
-			_set_status_message("CHOPPED  +1 TIMBER")
-			_refresh_inventory_panel()
+			_set_status_message("CHOP!" if uses > 0 else "TIMBER! PICK UP THE LOGS")
+			if uses == 0:
+				_fell_tree(target as Node3D)
+				return
 	if uses == 0:
 		var node := target as Node3D
 		node.scale = Vector3(1.0, 0.35, 1.0)
@@ -1091,9 +1159,9 @@ func _populate_building() -> void:
 	var heading := Label.new()
 	heading.text = "BUILD  |  Timber: %d" % int(SaveManager.current_save.get("inventory", {}).get("timber", 0))
 	stack.add_child(heading)
-	for piece in ["Wall", "Floor", "Camp shelter"]:
+	for piece in ["Wall", "Floor", "Camp shelter", "Campfire", "Trap"]:
 		var button := Button.new()
-		button.text = piece + (" (3 timber)" if piece != "Camp shelter" else " (6 timber)")
+		button.text = "%s (%d timber)" % [piece, _piece_cost(piece)]
 		button.pressed.connect(_place_structure.bind(piece))
 		stack.add_child(button)
 	var close := Button.new()
@@ -1101,8 +1169,11 @@ func _populate_building() -> void:
 	close.pressed.connect(_toggle_building)
 	stack.add_child(close)
 
+func _piece_cost(piece: String) -> int:
+	return 6 if piece == "Camp shelter" else (4 if piece == "Campfire" else 3)
+
 func _place_structure(piece: String) -> void:
-	var cost := 6 if piece == "Camp shelter" else 3
+	var cost := _piece_cost(piece)
 	var inv: Dictionary = SaveManager.current_save.get("inventory", {})
 	if int(inv.get("timber", 0)) < cost:
 		_set_status_message("NOT ENOUGH TIMBER")
@@ -1141,6 +1212,10 @@ func _spawn_structure(record: Dictionary) -> void:
 	var piece := str(record.get("piece", "Wall"))
 	if piece == "Floor":
 		_add_box(root, "TimberFloor", Vector3(3, 0.16, 3), Vector3(0, 0.04, 0), wood, true)
+	elif piece == "Campfire":
+		survival.make_campfire(root)
+	elif piece == "Trap":
+		survival.make_trap(root)
 	elif piece == "Wall":
 		_add_box(root, "TimberWall", Vector3(3, 2.5, 0.22), Vector3(0, 1.25, 0), wood, true)
 	else:
@@ -1149,6 +1224,7 @@ func _spawn_structure(record: Dictionary) -> void:
 		_add_box(root, "ShelterLeft", Vector3(0.22, 2.5, 3), Vector3(-1.4, 1.25, 0), wood, true)
 		_add_box(root, "ShelterRight", Vector3(0.22, 2.5, 3), Vector3(1.4, 1.25, 0), wood, true)
 		_add_box(root, "ShelterRoof", Vector3(3.2, 0.2, 3.2), Vector3(0, 2.6, 0), wood, true)
+		survival.make_bed(root)
 
 # Depletion is timed continuously, independently of the slower meter tick.
 func _update_exhaustion(delta: float) -> void:
@@ -1189,7 +1265,7 @@ func _survival_death() -> void:
 	title.add_theme_font_size_override("font_size", 38)
 	stack.add_child(title)
 	var reason := Label.new()
-	reason.text = "Fall damage" if health <= 0.0 else ("Dehydration" if hydration <= 0.0 else "Starvation")
+	reason.text = death_reason if health <= 0.0 else ("Dehydration" if hydration <= 0.0 else "Starvation")
 	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(reason)
 	var retry := Button.new()
@@ -1204,10 +1280,14 @@ func _retry_survival() -> void:
 	get_tree().reload_current_scene()
 
 func _on_fall_damage(amount: float) -> void:
+	_damage(amount, "Fall damage")
+	_set_status_message("FALL DAMAGE  -%d HP" % int(amount))
+
+func _damage(amount: float, reason_text: String) -> void:
 	if survival_dead: return
 	health = maxf(0.0, health - amount)
 	if is_instance_valid(health_label):
 		health_label.text = "HEALTH %d%%" % int(health)
-	_set_status_message("FALL DAMAGE  -%d HP" % int(amount))
 	if health <= 0.0:
+		death_reason = reason_text
 		_survival_death()

@@ -172,6 +172,12 @@ func _physics_process(delta: float) -> void:
 	var before_move_y := global_position.y
 	var descending := velocity.y < 0.0
 	move_and_slide()
+	# Push loose crates, barrels and logs.
+	for i in range(get_slide_collision_count()):
+		var hit := get_slide_collision(i)
+		var pushed := hit.get_collider() as RigidBody3D
+		if pushed != null:
+			pushed.apply_central_impulse(-hit.get_normal() * 1.2)
 	if not is_on_floor():
 		if not fall_tracking:
 			fall_start_y = before_move_y

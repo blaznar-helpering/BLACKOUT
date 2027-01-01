@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - prototype/web-first-playable
+      - "wip/**"
     paths:
       - "godot/**"
       - ".github/workflows/godot-check.yml"
@@ -27,7 +28,16 @@ jobs:
           chmod +x Godot_v4.4.1-stable_linux.x86_64
 
       - name: Import and parse project
-        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
+        shell: bash
+        run: |
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit 2>&1 | tee import.log
+          ! grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error" import.log
 
-      - name: Run project startup smoke test
-        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --quit-after 3
+      - name: Play both chapters briefly
+        shell: bash
+        run: |
+          for chapter in 1 2; do
+            BLACKOUT_CHAPTER=$chapter timeout 180 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --script res://tests/smoke.gd 2>&1 | tee run$chapter.log
+            ! grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error" run$chapter.log
+            grep -q "SMOKE OK" run$chapter.log
+          done
