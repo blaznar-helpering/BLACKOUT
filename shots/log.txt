@@ -9,6 +9,8 @@ SHOT 03_room_west y=-0.05 floor=true
 SHOT 04_room_doorway y=-0.05 floor=true
 SHOT 05_corridor_end y=-0.05 floor=true
 SHOT 06_rear y=-0.04 floor=true
+ERROR: Removing a CollisionObject node during a physics callback is not allowed and will cause undesired behavior. Remove with call_deferred() instead.
+   at: _notification (scene/3d/physics/collision_object_3d.cpp:113)
 AFTER EXIT chapter=2 pos=(0.0, -0.149766, 0.0) floor=true
 SHOT 07_forest y=-0.15 floor=true
 SHOT 08_forest_body y=-0.15 floor=true
