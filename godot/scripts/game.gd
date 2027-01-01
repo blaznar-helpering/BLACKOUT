@@ -155,7 +155,7 @@ func _build_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.42, 0.43, 0.45)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	environment.ambient_light_energy = 0.85 * brightness
+	environment.ambient_light_energy = 1.2 * brightness
 	world.environment = environment
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(environment)
@@ -217,7 +217,7 @@ func _build_spawn_console() -> void:
 	add_child(screen)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 2.0, -2.4)
-	lamp.light_color = Color(0.78, 0.58, 0.34)
+	lamp.light_color = Color(0.6, 0.8, 0.85)
 	lamp.light_energy = 0.55
 	lamp.omni_range = 4.0
 	add_child(lamp)
@@ -227,7 +227,7 @@ func _build_spawn_rear_hub() -> void:
 	var floor_mat := _material(Color(0.075, 0.105, 0.12), 0.32, 0.5)
 	var wall_mat := _material(Color(0.095, 0.13, 0.145), 0.25, 0.78)
 	var metal := _material(Color(0.025, 0.042, 0.052), 0.7, 0.32)
-	var glow := _material(Color(0.32, 0.18, 0.07), 0.25, 0.4, Color(0.52, 0.18, 0.025))
+	var glow := _material(Color(0.14, 0.17, 0.18), 0.1, 0.5, Color(0.12, 0.17, 0.2))
 	_add_box(self, "RearHubFloor", Vector3(8.0, 0.32, 28.0), Vector3(0, -0.2, 22.0), floor_mat, true)
 	_add_box(self, "RearHubCeiling", Vector3(8.0, 0.28, 28.0), Vector3(0, 4.72, 22.0), metal)
 	_add_box(self, "RearHubBackWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, 36.0), wall_mat, true)
@@ -563,7 +563,7 @@ func _build_chapter_objectives() -> void:
 		card_mesh.size = Vector3(0.62, 0.06, 0.38)
 		card.mesh = card_mesh
 		card.position = Vector3(0.0, 0.18, 0.0)
-		card.material_override = _material(Color(0.42, 0.29, 0.12), 0.45, 0.32, Color(0.22, 0.09, 0.018))
+		card.material_override = _material(Color(0.1, 0.45, 0.5), 0.2, 0.4, Color(0.05, 0.3, 0.35))
 		pickup.add_child(card)
 		var card_label := Label3D.new()
 		card_label.text = "SECURITY"

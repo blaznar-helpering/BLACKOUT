@@ -32,7 +32,7 @@ var floor_mat: Material
 func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) -> Material:
 	var material := ShaderMaterial.new()
 	material.shader = surface_shader
-	material.set_shader_parameter("base_color", color)
+	material.set_shader_parameter("base_color", Color(color.r * 2.0, color.g * 2.0, color.b * 2.0))
 	material.set_shader_parameter("metalness", metallic)
 	material.set_shader_parameter("surface_roughness", roughness)
 	material.set_shader_parameter("glow_color", glow)
@@ -42,9 +42,9 @@ func _build_materials() -> void:
 	concrete = _mat(Color(0.105, 0.145, 0.16), 0.22, 0.78)
 	floor_mat = _mat(Color(0.065, 0.09, 0.105), 0.35, 0.48)
 	dark_metal = _mat(Color(0.022, 0.035, 0.045), 0.72, 0.34)
-	trim = _mat(Color(0.16, 0.12, 0.085), 0.62, 0.38)
-	indicator = _mat(Color(0.32, 0.19, 0.075), 0.25, 0.42, Color(0.48, 0.16, 0.025))
-	glass = _mat(Color(0.10, 0.095, 0.075), 0.48, 0.24, Color(0.08, 0.045, 0.012))
+	trim = _mat(Color(0.13, 0.14, 0.15), 0.62, 0.38)
+	indicator = _mat(Color(0.14, 0.17, 0.18), 0.1, 0.5, Color(0.22, 0.27, 0.3))
+	glass = _mat(Color(0.07, 0.1, 0.11), 0.48, 0.24, Color(0.01, 0.025, 0.03))
 
 func _box(parent: Node3D, label: String, size: Vector3, pos: Vector3, material: Material, solid := false) -> void:
 	pending_boxes.append([parent, label, size, pos, material, solid])
@@ -239,7 +239,7 @@ func _build_lighting() -> void:
 	for i in range(0, light_positions.size(), step):
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0, 3.9, light_positions[i])
-		lamp.light_color = Color(0.78, 0.62, 0.40)
+		lamp.light_color = Color(0.82, 0.85, 0.9)
 		lamp.light_energy = 0.58 * brightness
 		lamp.omni_range = 9.0
 		lamp.shadow_enabled = false
@@ -247,20 +247,20 @@ func _build_lighting() -> void:
 	# The new deep wing has its own low amber work lights.
 	var archive_light := OmniLight3D.new()
 	archive_light.position = Vector3(-9.5, 3.8, -67.0)
-	archive_light.light_color = Color(0.72, 0.48, 0.25)
+	archive_light.light_color = Color(0.75, 0.8, 0.85)
 	archive_light.light_energy = 0.38 * brightness
 	archive_light.omni_range = 8.0
 	add_child(archive_light)
 	var power_light := OmniLight3D.new()
 	power_light.position = Vector3(9.5, 3.8, -85.0)
-	power_light.light_color = Color(0.78, 0.57, 0.32)
+	power_light.light_color = Color(0.78, 0.82, 0.86)
 	power_light.light_energy = 0.46 * brightness
 	power_light.omni_range = 8.0
 	add_child(power_light)
 	# A warmer light in the medical wing makes rooms visually distinct.
 	var medical_light := OmniLight3D.new()
 	medical_light.position = Vector3(-9.5, 3.8, -27.0)
-	medical_light.light_color = Color(0.78, 0.66, 0.48)
+	medical_light.light_color = Color(0.85, 0.9, 0.9)
 	medical_light.light_energy = 0.42 * brightness
 	medical_light.omni_range = 8.0
 	add_child(medical_light)
@@ -270,7 +270,7 @@ func _build_lighting() -> void:
 		for z in [11.0, 29.0]:
 			var rear := OmniLight3D.new()
 			rear.position = Vector3(x, 3.8, z)
-			rear.light_color = Color(0.78, 0.62, 0.40)
+			rear.light_color = Color(0.82, 0.85, 0.9)
 			rear.light_energy = 0.4 * brightness
 			rear.omni_range = 8.0
 			add_child(rear)

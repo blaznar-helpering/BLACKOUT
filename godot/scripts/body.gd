@@ -1,6 +1,9 @@
 extends Node3D
 # First-person body: lab coat, belt, jointed legs, boots, sleeves and hands with fingers.
 
+const HAND_L := preload("res://assets/hands/Hand_Nails_low_L.gltf")
+const HAND_R := preload("res://assets/hands/Hand_Nails_low_R.gltf")
+
 var player: CharacterBody3D
 var hips: Array[Node3D] = []
 var knees: Array[Node3D] = []
@@ -19,6 +22,10 @@ func _ready() -> void:
 	var sole := _mat(Color(0.015, 0.015, 0.015), 1.0)
 	var skin := _mat(Color(0.56, 0.37, 0.25), 0.7)
 	var metal := _mat(Color(0.5, 0.45, 0.3), 0.3)
+	var hand_skin := _mat(Color(0.8, 0.68, 0.6), 0.65)
+	hand_skin.albedo_texture = preload("res://assets/hands/skin.png")
+	hand_skin.normal_enabled = true
+	hand_skin.normal_texture = preload("res://assets/hands/hands_normal.png")
 	# Torso sits behind the eyes so looking down shows the coat and legs, not a slab.
 	_capsule(self, 0.13, 0.55, Vector3(-0.07, 1.04, 0.3), coat)
 	_capsule(self, 0.13, 0.55, Vector3(0.07, 1.04, 0.3), coat)
@@ -42,18 +49,14 @@ func _ready() -> void:
 		knees.append(knee)
 		var arm := _joint(player.get_node("Camera3D") as Node3D, Vector3(side * 0.31, -0.33, -0.44))
 		arm.rotation = Vector3(0.3, side * 0.24, 0.0)
-		var sleeve := _capsule(arm, 0.045, 0.34, Vector3(0, 0, 0.14), coat)
-		sleeve.rotation.x = PI * 0.5
-		var cuff := _capsule(arm, 0.035, 0.11, Vector3(0, 0, -0.04), shirt)
-		cuff.rotation.x = PI * 0.5
-		var palm := _capsule(arm, 0.028, 0.1, Vector3(0, 0, -0.105), skin)
-		palm.rotation.x = PI * 0.5
-		palm.scale = Vector3(1.35, 1.0, 0.72)
-		for finger in range(4):
-			var digit := _capsule(arm, 0.0095, 0.08, Vector3((finger - 1.5) * 0.02, -0.006, -0.172), skin)
-			digit.rotation.x = PI * 0.5 - 0.25
-		var thumb := _capsule(arm, 0.012, 0.065, Vector3(-side * 0.042, -0.006, -0.125), skin)
-		thumb.rotation = Vector3(PI * 0.5, side * 0.6, 0.0)
+		_tube(arm, 0.036, 0.062, 0.36, Vector3(0, 0, 0.2), coat)
+		_tube(arm, 0.035, 0.038, 0.035, Vector3(0, 0, 0.012), shirt)
+		var hand: Node3D = (HAND_L if side < 0.0 else HAND_R).instantiate()
+		# The model's fingers point forward; roll it so the palm faces down and inward.
+		hand.rotation.z = side * deg_to_rad(72.0)
+		hand.position = Vector3(0, 0, 0.0)
+		arm.add_child(hand)
+		_apply_skin(hand, hand_skin)
 		arms.append(arm)
 	thud = AudioStreamPlayer.new()
 	thud.stream = _thud_sound()
@@ -64,6 +67,20 @@ func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = rough
 	return material
+
+func _apply_skin(node: Node, material: Material) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_override = material
+	for child in node.get_children():
+		_apply_skin(child, material)
+
+func _tube(parent: Node3D, front: float, back: float, length: float, pos: Vector3, material: Material) -> void:
+	var shape := CylinderMesh.new()
+	shape.top_radius = back
+	shape.bottom_radius = front
+	shape.height = length
+	var mesh := _mesh(parent, shape, pos, material)
+	mesh.rotation.x = PI * 0.5
 
 func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 	var node := Node3D.new()
