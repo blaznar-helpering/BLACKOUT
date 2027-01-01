@@ -32,6 +32,8 @@ var floor_mat: Material
 func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) -> Material:
 	var material := ShaderMaterial.new()
 	material.shader = surface_shader
+	material.set_shader_parameter("detail_tex", preload("res://scripts/textures.gd").surface("panel"))
+	material.set_shader_parameter("tex_scale", 0.4)
 	material.set_shader_parameter("base_color", Color(color.r * 2.0, color.g * 2.0, color.b * 2.0))
 	material.set_shader_parameter("metalness", metallic)
 	material.set_shader_parameter("surface_roughness", roughness)

@@ -50,5 +50,7 @@ func _run() -> void:
 	print("AFTER EXIT chapter=%s pos=%s floor=%s" % [saves.current_save["chapter"], game.player.global_position, game.player.is_on_floor()])
 	await _shot(game, "07_forest", game.player.global_position, 0.0, 0.0)
 	await _shot(game, "08_forest_body", Vector3(0, 0.1, -10), 0.0, -1.1)
+	await _shot(game, "10_tree", Vector3(0, 0.1, -20), PI * 0.5, 0.35)
+	await _shot(game, "11_bush_pond", Vector3(0, 0.1, -9), -PI * 0.35, -0.25)
 	await _shot(game, "09_hill_door", Vector3(0, 0.1, -272), 0.0, 0.0)
 	quit()
