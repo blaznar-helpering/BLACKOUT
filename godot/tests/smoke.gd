@@ -24,6 +24,12 @@ func _process(_delta: float) -> bool:
 					game._place_structure(piece)
 					game.player.position.z -= 6.0
 				game.survival._light_torch()
+				game.survival.give("fishing_rod", 1)
+				game.survival.use_pond()
+				game.survival.fish_timer = 0.0
+				game.survival._process(0.1)
+				game.survival.use_pond()
+				print("FISH %d" % game.survival.count("raw_fish"))
 			if _check(game):
 				print("SMOKE OK")
 		else:

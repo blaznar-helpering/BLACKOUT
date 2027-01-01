@@ -32,6 +32,7 @@ const SURVIVAL_SCRIPT := preload("res://scripts/survival.gd")
 const BODY_SCRIPT := preload("res://scripts/body.gd")
 const PROPS := preload("res://scripts/props.gd")
 const ULTRA := preload("res://scripts/ultra.gd")
+const TEXTURES := preload("res://scripts/textures.gd")
 var survival: Node3D
 var body_model: Node3D
 var night_environment: Environment
@@ -161,8 +162,10 @@ func _build_environment() -> void:
 		ULTRA.environment(environment)
 	add_child(world)
 
-func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK) -> Material:
+func _material(color: Color, metallic := 0.0, roughness := 0.8, emission := Color.BLACK, kind := "panel") -> Material:
 	var material := ShaderMaterial.new()
+	material.set_shader_parameter("detail_tex", TEXTURES.surface(kind))
+	material.set_shader_parameter("tex_scale", 0.35 if kind == "panel" else 0.6)
 	material.shader = SURFACE_SHADER
 	material.set_shader_parameter("base_color", color)
 	material.set_shader_parameter("metalness", metallic)
@@ -251,11 +254,11 @@ func _build_spawn_rear_hub() -> void:
 
 func _build_chapter_two_world() -> void:
 	# Chapter 02: a cold wilderness valley beyond the facility perimeter.
-	var ground := _material(Color(0.075, 0.095, 0.078), 0.0, 0.98)
-	var rock := _material(Color(0.105, 0.115, 0.105), 0.12, 0.92)
-	var bark := _material(Color(0.095, 0.068, 0.045), 0.0, 0.95)
+	var ground := _material(Color(0.1, 0.13, 0.085), 0.0, 0.98, Color.BLACK, "ground")
+	var rock := _material(Color(0.14, 0.145, 0.13), 0.0, 0.92, Color.BLACK, "rock")
+	var bark := _material(Color(0.17, 0.12, 0.075), 0.0, 0.95, Color.BLACK, "bark")
 	var foliage := _material(Color(0.035, 0.075, 0.052), 0.0, 1.0)
-	var trail := _material(Color(0.16, 0.14, 0.105), 0.0, 1.0)
+	var trail := _material(Color(0.2, 0.16, 0.11), 0.0, 1.0, Color.BLACK, "ground")
 	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -135), ground, true)
 	await get_tree().process_frame
 	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 294), Vector3(0, -0.08, -137), trail)
@@ -276,7 +279,7 @@ func _build_chapter_two_world() -> void:
 		# Tree trunks and canopies create a forest corridor.
 		for i in range(42):
 			var z := 8.0 - float(i) * 6.8
-			var x: float = float(side) * (8.5 + float((i * 5) % 4) * 1.4)
+			var x: float = float(side) * (6.8 + float((i * 5) % 3) * 0.5)
 			var trunk := MeshInstance3D.new()
 			var trunk_mesh := CylinderMesh.new()
 			trunk_mesh.top_radius = 0.22
@@ -287,13 +290,9 @@ func _build_chapter_two_world() -> void:
 			trunk.material_override = bark
 			add_child(trunk)
 			await get_tree().process_frame
-			var crown := MeshInstance3D.new()
-			var crown_mesh := SphereMesh.new()
-			crown_mesh.radius = 2.2
-			crown_mesh.height = 5.0
-			crown.mesh = crown_mesh
+			var leaf_count := 90 if SaveManager.get_graphics_preset() == "Battery Saver" else (260 if SaveManager.get_graphics_preset() == "Ultra" else 160)
+			var crown := TEXTURES.leaf_cluster(leaf_count, 2.3, 0.85)
 			crown.position = Vector3(x, 5.0 + float(i % 2), z)
-			crown.material_override = foliage
 			add_child(crown)
 			await get_tree().process_frame
 	# Distant facility floodlights fade behind the player; the route ends at the sealed hill door.
@@ -1065,8 +1064,26 @@ func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, co
 		shaped.bottom_radius = size.x * 0.5
 		shaped.height = size.y
 		mesh.mesh = shaped
-	mesh.material_override = _material(color)
-	body.add_child(mesh)
+	mesh.material_override = _material(color, 0.0, 0.9, Color.BLACK, "bark" if kind == "timber" else "panel")
+	if kind == "food":
+		mesh.free()
+		var leaves := TEXTURES.leaf_cluster(110, 0.6, 0.34)
+		body.add_child(leaves)
+		var berry := SphereMesh.new()
+		berry.radius = 0.045
+		berry.height = 0.09
+		var red := StandardMaterial3D.new()
+		red.albedo_color = Color(0.5, 0.03, 0.08)
+		for i in range(14):
+			var dot := MeshInstance3D.new()
+			dot.mesh = berry
+			dot.material_override = red
+			var turn: float = i * 2.4
+			var height: float = 1.0 - (i + 0.5) / 7.0
+			dot.position = Vector3(cos(turn) * sqrt(1.0 - height * height), height, sin(turn) * sqrt(1.0 - height * height)) * 0.55
+			body.add_child(dot)
+	else:
+		body.add_child(mesh)
 	var label := Label3D.new()
 	label.text = title
 	label.font_size = 24
