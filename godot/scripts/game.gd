@@ -7,12 +7,8 @@ var hud_label: Label
 var pause_layer: Control
 var paused := false
 var autosave_elapsed := 0.0
-var inventory_panel: PanelContainer
-var hotbar: HBoxContainer
-var selected_slot := 0
 var mobile_controls := false
 const FACILITY_MAP_SCRIPT := preload("res://scripts/facility_map.gd")
-var equipped_slots: Array = ["", "", "", "", ""]
 var objective_label: Label
 var status_message_label: Label
 var status_message_time := 0.0
@@ -47,6 +43,12 @@ const WILDS_SCRIPT := preload("res://scripts/wilds.gd")
 const LEVELS_SCRIPT := preload("res://scripts/levels.gd")
 var wilds: Node3D
 var levels: Node3D
+const INVENTORY_SCRIPT := preload("res://scripts/inventory.gd")
+const ATMOSPHERE := preload("res://scripts/atmosphere.gd")
+const EXIT_DOOR := preload("res://scripts/exit_door.gd")
+const ITEMS := preload("res://scripts/items.gd")
+var backpack: CanvasLayer
+var moon: DirectionalLight3D
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -103,6 +105,7 @@ func _ready() -> void:
 			camera.far = maxf(camera.far, 200.0)
 	else:
 		await _build_facility_map()
+		torch_light.visible = true
 		DECOR.facility(self)
 		DECOR.dust(player)
 		_build_spawn_console()
@@ -110,6 +113,11 @@ func _ready() -> void:
 		_build_chapter_objectives()
 		for i in range(16):
 			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 10.0), i % 3 == 0, Color(0.16, 0.17, 0.18))
+	backpack.select(backpack.selected)
+	var air: Node3D = ATMOSPHERE.new()
+	add_child(air)
+	air.setup(self, chapter)
+	_build_loot(chapter)
 	var preview := get_node_or_null("ArrivalPreview")
 	if is_instance_valid(preview):
 		preview.queue_free()
@@ -183,9 +191,12 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.008, 0.014, 0.022)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.42, 0.43, 0.45)
+	environment.ambient_light_color = Color(0.3, 0.36, 0.46)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	environment.ambient_light_energy = 1.2 * brightness
+	environment.ambient_light_energy = 0.5 * brightness
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.012, 0.018, 0.028)
+	environment.fog_density = 0.022
 	world.environment = environment
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(environment)
@@ -285,17 +296,18 @@ func _build_outdoor_environment() -> void:
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.55, 0.55)
-	env.ambient_light_energy = 1.5
+	env.ambient_light_color = Color(0.55, 0.62, 0.72)
+	env.ambient_light_energy = 0.95
 	night_environment = env
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(env)
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.2, 0.25, 0.29)
+	env.fog_light_color = Color(0.52, 0.55, 0.55)
 	env.fog_density = 0.0048
 	env.fog_sky_affect = 0.0
 	sky_material = ShaderMaterial.new()
 	sky_material.shader = preload("res://shaders/sky.gdshader")
+	sky_material.set_shader_parameter("sun_dir", ATMOSPHERE.SUN.normalized())
 	var sky_resource := Sky.new()
 	sky_resource.sky_material = sky_material
 	sky_resource.radiance_size = Sky.RADIANCE_SIZE_32
@@ -303,10 +315,10 @@ func _build_outdoor_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	sky.environment = env
 	add_child(sky)
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-42, -28, 0)
-	moon.light_color = Color(0.62, 0.7, 0.72)
-	moon.light_energy = 1.1
+	moon = DirectionalLight3D.new()
+	moon.basis = Basis.looking_at(-ATMOSPHERE.SUN.normalized())
+	moon.light_color = Color(1.0, 0.88, 0.66)
+	moon.light_energy = 1.35
 	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
 	moon.directional_shadow_max_distance = 55.0
 	add_child(moon)
@@ -314,7 +326,7 @@ func _build_outdoor_environment() -> void:
 	camera.far = 1400.0
 
 # Fade to black, then reload into the next chapter.
-func _advance_chapter(chapter: int, title: String, checkpoint: String) -> void:
+func _advance_chapter(chapter: int, title: String, checkpoint: String, tint := Color.BLACK) -> void:
 	if leaving:
 		return
 	leaving = true
@@ -323,7 +335,7 @@ func _advance_chapter(chapter: int, title: String, checkpoint: String) -> void:
 	layer.layer = 50
 	add_child(layer)
 	var fade := ColorRect.new()
-	fade.color = Color(0, 0, 0, 0)
+	fade.color = Color(tint.r, tint.g, tint.b, 0.0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(fade)
 	var tween := create_tween()
@@ -340,7 +352,7 @@ func _spawn_player() -> void:
 	if not data.is_empty():
 		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
 		# Recover safely if an older save stored a position outside the built level.
-		if chapter == 1 and absf(saved.x) <= 19.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -166.0 and saved.z <= 35.0:
+		if chapter == 1 and absf(saved.x) <= 19.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -158.0 and saved.z <= 35.0:
 			spawn = saved
 		elif chapter == 2 and absf(saved.x) < 395.0 and saved.z > -632.0 and saved.z < 35.0:
 			spawn = saved
@@ -426,7 +438,7 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	jump_button.add_to_group("touch_ui")
 	layer.add_child(jump_button)
 	jump_button.pressed.connect(func() -> void:
-		if is_instance_valid(player) and not paused and (not is_instance_valid(inventory_panel) or not inventory_panel.visible):
+		if is_instance_valid(player) and not paused and (not is_instance_valid(backpack) or not backpack.is_open()):
 			player.set("jump_requested", true)
 	)
 
@@ -481,10 +493,11 @@ func _use_focused_object() -> void:
 	query.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
-		_set_status_message("NOTHING IN REACH")
+		body_model.use_animation(true)
 		return
 	var target := hit.get("collider") as Node
-	body_model.swing_hands()
+	var useful := target.is_in_group("resource_node") or target.is_in_group("survival_use") or target.is_in_group("action") or target.is_in_group("log") or target.is_in_group("interactable")
+	body_model.use_animation(not useful)
 	if target != null and target.is_in_group("resource_node"):
 		_gather(target)
 	elif target != null and target.is_in_group("action"):
@@ -499,7 +512,7 @@ func _use_focused_object() -> void:
 	elif target != null and target.is_in_group("interactable"):
 		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
 	else:
-		_set_status_message("THIS OBJECT CANNOT BE USED")
+		pass
 
 func _build_chapter_objectives() -> void:
 	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
@@ -530,24 +543,9 @@ func _build_chapter_objectives() -> void:
 		pickup.add_child(card_label)
 		add_child(pickup)
 		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
-	var exit_zone := Area3D.new()
-	exit_zone.name = "ChapterExitTrigger"
-	exit_zone.position = Vector3(0.0, 1.0, -166.0)
-	exit_zone.collision_layer = 0
-	exit_zone.collision_mask = 1
-	var exit_shape := CollisionShape3D.new()
-	var exit_box := BoxShape3D.new()
-	exit_box.size = Vector3(7.6, 3.0, 5.0)
-	exit_shape.shape = exit_box
-	exit_zone.add_child(exit_shape)
-	add_child(exit_zone)
-	exit_zone.body_entered.connect(_on_exit_body_entered)
-	var sign_label := Label3D.new()
-	sign_label.text = "EXIT"
-	sign_label.font_size = 96
-	sign_label.pixel_size = 0.008
-	sign_label.position = Vector3(0.0, 3.0, -170.0)
-	add_child(sign_label)
+	var door: Node3D = EXIT_DOOR.new()
+	add_child(door)
+	door.setup(self)
 
 func _on_keycard_body_entered(body: Node3D, pickup: Area3D) -> void:
 	if body != player:
@@ -559,18 +557,10 @@ func _on_keycard_body_entered(body: Node3D, pickup: Area3D) -> void:
 	_refresh_objective_hud()
 	_set_status_message("SECURITY KEYCARD ACQUIRED")
 
-func _on_exit_body_entered(body: Node3D) -> void:
-	if body != player:
-		return
-	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
-	if int(inventory.get("security_keycard", 0)) <= 0:
-		_set_status_message("ACCESS DENIED — SECURITY KEYCARD REQUIRED")
-		return
-	# Older demo saves may already have this flag without a chapter number update.
-	# Let those saves advance into Chapter 02 when the player reaches the exit again.
+func escape_facility() -> void:
 	SaveManager.set_objective_state("reach_exit", true)
 	SaveManager.set_world_flag("chapter_1_complete", true)
-	_advance_chapter(2, "The Outside", "forest_entry")
+	_advance_chapter(2, "The Outside", "forest_entry", Color.WHITE)
 
 func _refresh_objective_hud() -> void:
 	if not is_instance_valid(objective_label):
@@ -837,31 +827,12 @@ func _play_intro() -> void:
 	)
 
 func _build_inventory_hud(layer: CanvasLayer) -> void:
-	var saved_slots: Array = SaveManager.current_save.get("world_flags", {}).get("hotbar", [])
-	if saved_slots.size() == 5:
-		equipped_slots = saved_slots.duplicate()
-	hotbar = HBoxContainer.new()
-	layer.add_child(hotbar)
-	hotbar.anchor_left = 0.5
-	hotbar.anchor_right = 0.5
-	hotbar.anchor_top = 1.0
-	hotbar.anchor_bottom = 1.0
-	hotbar.offset_left = -150
-	hotbar.offset_right = 150
-	hotbar.offset_top = -62
-	hotbar.offset_bottom = -14
-	for i in range(5):
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(54, 44)
-		if mobile_controls:
-			button.add_to_group("touch_ui")
-		button.pressed.connect(_select_slot.bind(i))
-		hotbar.add_child(button)
-	_select_slot(0)
+	backpack = INVENTORY_SCRIPT.new()
+	add_child(backpack)
+	backpack.setup(self)
 	var open_button := Button.new()
-	open_button.text = "INVENTORY" if mobile_controls else "INVENTORY [I]"
-	if mobile_controls:
-		open_button.add_to_group("touch_ui")
+	open_button.text = "BACKPACK" if mobile_controls else "BACKPACK [I]"
+	open_button.add_to_group("touch_ui")
 	layer.add_child(open_button)
 	open_button.anchor_left = 1.0
 	open_button.anchor_right = 1.0
@@ -870,86 +841,124 @@ func _build_inventory_hud(layer: CanvasLayer) -> void:
 	open_button.offset_top = 78
 	open_button.offset_bottom = 122
 	open_button.pressed.connect(_toggle_inventory)
-	inventory_panel = PanelContainer.new()
-	layer.add_child(inventory_panel)
-	inventory_panel.anchor_left = 0.5
-	inventory_panel.anchor_right = 0.5
-	inventory_panel.anchor_top = 0.5
-	inventory_panel.anchor_bottom = 0.5
-	inventory_panel.offset_left = -155
-	inventory_panel.offset_right = 155
-	inventory_panel.offset_top = -110
-	inventory_panel.offset_bottom = 110
-	var stack := VBoxContainer.new()
-	inventory_panel.add_child(stack)
-	_populate_inventory_panel()
-	inventory_panel.hide()
-
-func _populate_inventory_panel() -> void:
-	if not is_instance_valid(inventory_panel) or inventory_panel.get_child_count() == 0:
-		return
-	var stack := inventory_panel.get_child(0) as VBoxContainer
-	for child in stack.get_children():
-		child.queue_free()
-	var heading := Label.new()
-	heading.text = "INVENTORY"
-	stack.add_child(heading)
-	var items: Dictionary = SaveManager.current_save.get("inventory", {})
-	if items.is_empty():
-		var empty := Label.new()
-		empty.text = "No items collected yet."
-		stack.add_child(empty)
-	else:
-		for item in items:
-			var label := Label.new()
-			label.text = "%s  x%s" % [item, items[item]]
-			stack.add_child(label)
-			var assign := Button.new()
-			assign.text = "Assign to selected slot"
-			assign.pressed.connect(_assign_item.bind(str(item)))
-			stack.add_child(assign)
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(_toggle_inventory)
-	stack.add_child(close)
 
 func _refresh_inventory_panel() -> void:
-	if is_instance_valid(inventory_panel):
-		_populate_inventory_panel()
+	if is_instance_valid(backpack):
+		backpack.refresh()
 
 func _select_slot(index: int) -> void:
-	selected_slot = clampi(index, 0, 4)
-	for i in range(hotbar.get_child_count()):
-		var button := hotbar.get_child(i) as Button
-		button.text = "%d%s%s" % [i + 1, " *" if i == selected_slot else "", "\n" + str(equipped_slots[i]) if str(equipped_slots[i]) != "" else ""]
-		button.button_pressed = i == selected_slot
-		button.toggle_mode = true
+	if is_instance_valid(backpack):
+		backpack.select(index)
 
 func _toggle_inventory() -> void:
-	if paused or not is_instance_valid(inventory_panel):
+	if paused or survival_dead or not is_instance_valid(backpack) or leaving:
 		return
-	inventory_panel.visible = not inventory_panel.visible
-	if inventory_panel.visible:
-		_populate_inventory_panel()
-	if inventory_panel.visible:
+	var open: bool = not backpack.is_open()
+	backpack.set_open(open)
+	if open:
 		var joystick := get_tree().get_first_node_in_group("touch_joystick")
 		if is_instance_valid(joystick):
 			joystick.call("_reset")
-		player.set_physics_process(false)
-		player.set_process_input(false)
-		player.set_process_unhandled_input(false)
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	else:
-		player.set_physics_process(true)
-		player.set_process_input(true)
-		player.set_process_unhandled_input(true)
-		if not mobile_controls:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	elif not mobile_controls:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	player.set_physics_process(not open)
+	player.set_process_input(not open)
+	player.set_process_unhandled_input(not open)
 
-func _assign_item(item: String) -> void:
-	equipped_slots[selected_slot] = item
-	SaveManager.set_world_flag("hotbar", equipped_slots.duplicate())
-	_select_slot(selected_slot)
+func consume(item: String) -> void:
+	if backpack.count(item) <= 0:
+		return
+	backpack.add(item, -1)
+	var animation := "eat"
+	match item:
+		"bandage":
+			health = minf(100.0, health + 35.0)
+			health_label.text = "HEALTH %d%%" % int(health)
+			animation = "heal"
+		"boiled_water":
+			hydration = minf(100.0, hydration + 30.0)
+		"cooked_fish":
+			hunger = minf(100.0, hunger + 40.0)
+		"cooked_meat":
+			hunger = minf(100.0, hunger + 35.0)
+		_:
+			hunger = minf(100.0, hunger + 10.0)
+			if randf() < 0.5:
+				_damage(10.0, "Food poisoning")
+	_update_survival()
+	if backpack.is_open():
+		_toggle_inventory()
+	body_model.play(animation)
+
+# Supply crates: each can be opened once.
+func _build_loot(chapter: int) -> void:
+	var list: Array = []
+	match chapter:
+		1:
+			list = [
+				[Vector3(-7.0, 0, -3.5), {"bandage": 1, "scrap": 2}], [Vector3(15.0, 0, -31.0), {"scrap": 2, "cloth": 1}],
+				[Vector3(-15.0, 0, -49.0), {"cloth": 2, "stone": 1}], [Vector3(-7.0, 0, 33.0), {"scrap": 2, "cloth": 2}],
+				[Vector3(15.0, 0, -97.0), {"scrap": 2, "bandage": 1}], [Vector3(-15.0, 0, -151.0), {"scrap": 3, "cloth": 2}]]
+		2:
+			list = [
+				[Vector3(253.0, 0, -171.0), {"hide": 3, "bandage": 2, "cloth": 2}], [Vector3(-262.0, 0, -116.0), {"scrap": 5, "cloth": 1}],
+				[Vector3(241.0, 0, -484.0), {"stone": 4, "scrap": 2}], [Vector3(7.0, 0, 4.0), {"stone": 1, "scrap": 1}],
+				[Vector3(-16.0, 0, -300.0), {"bandage": 1, "cloth": 2}]]
+		3:
+			list = [[Vector3(2.0, 0, -12.0), {"bandage": 2, "cloth": 2}], [Vector3(-13.0, 9.0, -150.0), {"scrap": 3, "hide": 2}], [Vector3(8.0, 19.0, -272.0), {"bandage": 2, "scrap": 2}]]
+		4:
+			list = [[Vector3(5.0, 0, 55.0), {"bandage": 3}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
+	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
+	for i in range(list.size()):
+		var key := "loot_%d_%d" % [chapter, i]
+		var pos: Vector3 = list[i][0]
+		if wilds != null:
+			pos.y = wilds.height_at(pos.x, pos.z)
+		_make_crate(key, pos, list[i][1], bool(flags.get(key, false)))
+
+func _make_crate(key: String, pos: Vector3, contents: Dictionary, opened: bool) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.add_to_group("action")
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 0.8, 0.75)
+	shape.shape = box
+	shape.position.y = 0.4
+	body.add_child(shape)
+	var paint := _material(Color(0.13, 0.2, 0.15), 0.4, 0.6)
+	var metal := _material(Color(0.2, 0.22, 0.23), 0.6, 0.5)
+	_add_box(body, "Base", Vector3(1.0, 0.55, 0.75), Vector3(0, 0.28, 0), paint)
+	for x in [-0.38, 0.38]:
+		_add_box(body, "Band", Vector3(0.09, 0.57, 0.78), Vector3(x, 0.28, 0), metal)
+	var hinge := Node3D.new()
+	hinge.position = Vector3(0, 0.56, -0.37)
+	body.add_child(hinge)
+	_add_box(hinge, "Lid", Vector3(1.04, 0.16, 0.78), Vector3(0, 0.07, 0.39), paint)
+	_add_box(hinge, "Latch", Vector3(0.16, 0.14, 0.05), Vector3(0, 0.03, 0.8), metal)
+	var label := Label3D.new()
+	label.text = "EMPTY" if opened else "SUPPLIES [USE]"
+	label.font_size = 28
+	label.pixel_size = 0.004
+	label.position.y = 1.05
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	body.add_child(label)
+	if opened:
+		hinge.rotation.x = -1.8
+	add_child(body)
+	body.set_meta("action", func() -> void:
+		if bool(SaveManager.current_save.get("world_flags", {}).get(key, false)):
+			_set_status_message("ALREADY SEARCHED")
+			return
+		SaveManager.set_world_flag(key, true)
+		var found: PackedStringArray = []
+		for id in contents:
+			backpack.add(id, int(contents[id]))
+			found.append("+%d %s" % [int(contents[id]), ITEMS.title(id).to_upper()])
+		create_tween().tween_property(hinge, "rotation:x", -1.8, 0.5).set_trans(Tween.TRANS_BACK)
+		label.text = "EMPTY"
+		_set_status_message("  ".join(found)))
 
 # Chapter 02 survival: gather food from bushes and water from springs. Both regrow.
 func _build_survival_supplies() -> void:
@@ -974,6 +983,19 @@ func _build_survival_supplies() -> void:
 			_make_resource("food", "BERRY BUSH", Vector3(x, ground + 0.5, z), Vector3(1.1, 1.0, 1.1), Color(0.16, 0.09, 0.12), 3, 60.0)
 		else:
 			_make_resource("timber", "DEAD TREE - CHOP", Vector3(x, ground + 1.2, z), Vector3(0.9, 2.4, 0.9), Color(0.28, 0.17, 0.08), 3, 90.0)
+	for i in range(90):
+		var x := rng.randf_range(-370.0, 370.0)
+		var z := rng.randf_range(-610.0, 10.0)
+		if i < 12:
+			x = (1.0 if i % 2 == 0 else -1.0) * rng.randf_range(4.0, 11.0) + (8.0 if i > 5 else 0.0)
+			z = -8.0 - i * 13.0
+		var ground: float = wilds.height_at(x, z)
+		if ground < -0.7:
+			continue
+		if i % 2 == 0:
+			_make_resource("pebbles", "LOOSE STONES", Vector3(x, ground + 0.15, z), Vector3(0.8, 0.35, 0.8), Color(0.35, 0.36, 0.34), 2, 120.0)
+		else:
+			_make_resource("stone", "ORE ROCK - PICKAXE", Vector3(x, ground + 0.5, z), Vector3(1.5, 1.2, 1.5), Color(0.3, 0.27, 0.25), 3, 150.0)
 	var shore := Vector3(-178.0, 0.0, -440.0)
 	shore.y = wilds.height_at(shore.x, shore.z) + 0.15
 	var lake := _make_resource("pond", "LAKE - DRINK OR FISH", shore, Vector3(3.6, 0.3, 3.6), Color(0.05, 0.16, 0.24), 999, 1.0)
@@ -1016,7 +1038,9 @@ func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, co
 	shape.shape = box
 	body.add_child(shape)
 	var mesh := MeshInstance3D.new()
-	if kind == "food":
+	if kind == "stone" or kind == "pebbles":
+		mesh.mesh = DECOR.rock(size * 0.75, int(absf(pos.x * 7.0 + pos.z)))
+	elif kind == "food":
 		var bush := SphereMesh.new()
 		bush.radius = size.x * 0.5
 		bush.height = size.y
@@ -1027,7 +1051,7 @@ func _make_resource(kind: String, title: String, pos: Vector3, size: Vector3, co
 		shaped.bottom_radius = size.x * 0.5
 		shaped.height = size.y
 		mesh.mesh = shaped
-	mesh.material_override = _material(color, 0.0, 0.9, Color.BLACK, "bark" if kind == "timber" else "panel")
+	mesh.material_override = _material(color, 0.0, 0.9, Color.BLACK, "bark" if kind == "timber" else ("rock" if kind in ["stone", "pebbles"] else "panel"))
 	if kind == "food":
 		mesh.free()
 		var leaves := TEXTURES.leaf_cluster(110, 0.6, 0.34)
@@ -1065,13 +1089,20 @@ func _gather(target: Node) -> void:
 	if uses <= 0:
 		_set_status_message("EMPTY. COME BACK LATER")
 		return
-	uses -= 1
+	var tool: String = backpack.held()
+	var kind := str(target.get_meta("kind"))
+	if kind == "stone" and tool != "pickaxe":
+		_set_status_message("TOO HARD. HOLD A PICKAXE")
+		return
+	uses = 0 if kind == "timber" and tool == "hatchet" else uses - 1
 	target.set_meta("uses", uses)
-	match str(target.get_meta("kind")):
+	match kind:
 		"food":
-			hunger = minf(100.0, hunger + 8.0)
+			var meal := 12.0 if tool == "knife" else 8.0
+			hunger = minf(100.0, hunger + meal)
 			_update_survival()
-			_set_status_message("ATE BERRIES  +8 FOOD")
+			body_model.play("eat")
+			_set_status_message("ATE BERRIES  +%d FOOD" % int(meal))
 		"water":
 			survival.drink_dirty()
 		"timber":
@@ -1079,6 +1110,15 @@ func _gather(target: Node) -> void:
 			if uses == 0:
 				_fell_tree(target as Node3D)
 				return
+		"pebbles":
+			backpack.add("stone", 1)
+			_set_status_message("PICKED UP STONE  +1")
+		"stone":
+			backpack.add("stone", 1)
+			var lucky := uses == 0 or randf() < 0.3
+			if lucky:
+				backpack.add("scrap", 1)
+			_set_status_message("+1 STONE  +1 SCRAP" if lucky else "+1 STONE")
 	if uses == 0:
 		var node := target as Node3D
 		node.scale = Vector3(1.0, 0.35, 1.0)
@@ -1159,7 +1199,8 @@ func _populate_building() -> void:
 	stack.add_child(close)
 
 func _piece_cost(piece: String) -> int:
-	return 6 if piece == "Camp shelter" else (4 if piece == "Campfire" else 3)
+	var saving := 1 if is_instance_valid(backpack) and backpack.held() == "hammer" else 0
+	return (6 if piece == "Camp shelter" else (4 if piece == "Campfire" else 3)) - saving
 
 func _place_structure(piece: String) -> void:
 	var cost := _piece_cost(piece)
@@ -1277,6 +1318,14 @@ func _on_fall_damage(amount: float) -> void:
 
 func _damage(amount: float, reason_text: String) -> void:
 	if survival_dead: return
+	if amount > 0.0:
+		if is_instance_valid(backpack):
+			var soak: float = backpack.armor()
+			if reason_text == "Fall damage" and backpack.worn().has("boots"):
+				soak += 0.3
+			amount *= 1.0 - soak
+		if is_instance_valid(body_model):
+			body_model.play("hurt")
 	health = maxf(0.0, health - amount)
 	if is_instance_valid(health_label):
 		health_label.text = "HEALTH %d%%" % int(health)
