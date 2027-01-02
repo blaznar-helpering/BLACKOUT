@@ -5,6 +5,7 @@ const TEXTURES := preload("res://scripts/textures.gd")
 const DECOR := preload("res://scripts/decor.gd")
 const SOUND := preload("res://scripts/sound.gd")
 const COLOSSUS := preload("res://scripts/colossus.gd")
+const FORM := preload("res://scripts/colossus_mesh.gd")
 
 # x, floor height, z, half width, ceiling height
 const PATH := [
@@ -280,6 +281,13 @@ func _build_tunnels() -> void:
 		var spot := point(k) + _side(k) * (width - 0.4) * (1.0 if rng.randf() < 0.5 else -1.0)
 		_boulder(Vector3.ONE * rng.randf_range(0.5, 1.4), spot + Vector3(0, 0.2, 0), k, false)
 	_build_clues()
+	# Blades of cyanite shed along the way.
+	for z in [-108.0, -152.0, -204.0, -268.0, -336.0]:
+		var at := point(_nearest(float(z)))
+		var shed := FORM.crystals(1.6, 0.25, 9, int(-float(z)))
+		shed.position = at + Vector3(2.2, 0.15, 0)
+		shed.rotation = Vector3(0.2, float(z), 1.45)
+		add_child(shed)
 	_trigger(point(count - 3) + Vector3(0, 2, 0), Vector3(10, 5, 5), func() -> void: game._advance_chapter(4, "The Colossus", "cave_entry"))
 	_lamp(point(count - 1) + Vector3(0, 3.5, 1.0), 18.0, 2.2, Color(0.55, 0.8, 1.0))
 
@@ -371,11 +379,16 @@ func _lurker(at: Vector3) -> Node3D:
 	add_child(arm)
 	var skin: Material = COLOSSUS.skin()
 	var joints := [Vector3(0, 0.8, 2.0), Vector3(-1.0, 5.0, -1.0), Vector3(-5.0, 12.0, -5.0)]
-	COLOSSUS.segment(arm, joints[0], joints[1], 0.9, skin)
-	COLOSSUS.segment(arm, joints[1], joints[2], 1.3, skin)
+	for i in range(2):
+		var from: Vector3 = joints[i]
+		var to: Vector3 = joints[i + 1]
+		var part := FORM.instance(arm, FORM.limb(from.distance_to(to), 0.8 + i * 0.4, 0.7 + i * 0.3, 0.35, 90 + i), skin, from)
+		part.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
 	for i in range(5):
 		var tip := Vector3((i - 2) * 0.75, 0.25, 4.6 - absf(i - 2) * 0.4)
-		COLOSSUS.segment(arm, joints[0], tip, 0.28, skin)
+		var from: Vector3 = joints[0]
+		var finger := FORM.instance(arm, FORM.limb(from.distance_to(tip), 0.36, 0.16, 0.2, 70 + i), skin, from)
+		finger.quaternion = Quaternion(Vector3.UP, (tip - from).normalized())
 	return arm
 
 # ---------- Chapter 4 ----------
@@ -415,16 +428,34 @@ func _build_cave() -> void:
 	fill.light_color = Color(0.55, 0.65, 0.85)
 	fill.light_energy = 0.9
 	add_child(fill)
-	_photo(Vector3(-5.0, 1.4, 55.0), 0.0, "A DRAWING TAPED TO A CRATE: LURE IT UNDER THE HANGING ROCKS, THEN BLOW THE CHARGES.")
+	for i in range(22):
+		var angle := TAU * i / 22.0 + 0.11
+		var seam := FORM.crystals(rng.randf_range(2.0, 5.0), 0.5, 22, 500 + i)
+		seam.position = Vector3(sin(angle), 0, cos(angle)) * (CAVE_RADIUS - 5.0) + Vector3(0, rng.randf_range(0.0, 9.0), 0)
+		seam.rotation = Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.9, 0.9))
+		add_child(seam)
+	var bone: Material = game._material(Color(0.55, 0.52, 0.42), 0.0, 0.8, Color.BLACK, "rock")
+	var rib := FORM.limb(3.2, 0.2, 0.09, 0.1, 3)
+	for i in range(60):
+		var angle := rng.randf() * TAU
+		var reach := rng.randf_range(38.0, 58.0)
+		var node := FORM.instance(self, rib, bone, Vector3(sin(angle) * reach, 0.15, cos(angle) * reach))
+		node.rotation = Vector3(PI * 0.5, rng.randf() * TAU, 0)
+		node.scale = Vector3.ONE * rng.randf_range(0.4, 1.3)
+	var metal: Material = game._material(Color(0.2, 0.24, 0.26), 0.5, 0.5)
+	for i in range(18):
+		var size := Vector3(rng.randf_range(0.5, 2.4), rng.randf_range(0.1, 0.5), rng.randf_range(0.4, 1.6))
+		_solid(size, Vector3(rng.randf_range(-22.0, 22.0), size.y * 0.4, rng.randf_range(40.0, 52.0)), metal, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
+	_photo(Vector3(-5.0, 1.4, 55.0), 0.0, "A DRAWING: BREAK THE BLUE ARMS WITH THE ROCKS. THEN TAKE AWAY WHAT IT STANDS ON.")
 	_solid(Vector3(1.4, 1.1, 1.0), Vector3(-5.0, 0.55, 54.4), game._material(Color(0.25, 0.17, 0.09), 0.0, 0.9, Color.BLACK, "bark"))
 	boss = COLOSSUS.new()
-	boss.position = Vector3(0, 0, -34)
+	boss.position = Vector3(0, 0, -30)
 	add_child(boss)
 	boss.setup(game, self)
 
 func objective_text() -> String:
 	if chapter == 3:
 		return "OBJECTIVE  //  Climb the tunnels into the mountain"
-	if boss != null and boss.health <= 0:
+	if boss != null and boss.state == "dead":
 		return "CHAPTER 04 COMPLETE  //  TO BE CONTINUED"
-	return "OBJECTIVE  //  Lure it under a hanging rock and use the detonator"
+	return "OBJECTIVE  //  Survive the Colossus"

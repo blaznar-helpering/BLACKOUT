@@ -63,13 +63,33 @@ func _check(game: Node3D) -> bool:
 				good = false
 	elif game.levels != null:
 		var boss: Node3D = game.levels.boss
-		for drop in boss.drops:
-			var under: Vector3 = drop["under"]
-			boss.position = under
-			if not boss.detonate(drop):
-				good = false
-		print("BOSS health ", boss.health)
-		good = good and boss.health == 0
+		game.backpack.add("pickaxe", 1)
+		game.backpack.assign("pickaxe", 0)
+		game.backpack.select(0)
+		# Run every attack once, then play the fight through.
+		boss._wake_now()
+		for kind in ["slam", "shock", "swipe", "throw"]:
+			boss.attack = kind
+			boss.attack_time = 0.0
+			boss.target = Vector3(4, 0, -12)
+			for i in range(70):
+				boss._run_attack(0.1) if boss.attack != "" else null
+				boss._process(0.02)
+		game.health = 100.0
+		for i in range(2):
+			boss.position = boss.drops[i]["under"]
+			good = boss.detonate(boss.drops[i]) and good
+		print("PHASE ", boss.phase)
+		for i in range(2):
+			for hit in range(3):
+				boss.state = "fight"
+				boss.planted[i] = 2.0
+				good = boss.strike(i) and good
+		print("PHASE ", boss.phase)
+		boss.position = boss.drops[2]["under"]
+		good = boss.detonate(boss.drops[2]) and good
+		print("BOSS ", boss.state, " health bar ", boss.bar.value)
+		good = good and boss.state == "dead"
 	else:
 		for z in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0, -103.0, -121.0, -139.0, -157.0]:
 			for side in [-1.0, 1.0]:

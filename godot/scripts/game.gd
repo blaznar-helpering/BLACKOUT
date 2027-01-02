@@ -349,6 +349,8 @@ func _spawn_player() -> void:
 	var data := SaveManager.load_game()
 	var spawn := Vector3(0, 0, 0)
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	if chapter == 4:
+		spawn = Vector3(0, 0, 56)
 	if not data.is_empty():
 		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
 		# Recover safely if an older save stored a position outside the built level.
@@ -908,7 +910,7 @@ func _build_loot(chapter: int) -> void:
 		3:
 			list = [[Vector3(2.0, 0, -12.0), {"bandage": 2, "cloth": 2}], [Vector3(-13.0, 9.0, -150.0), {"scrap": 3, "hide": 2}], [Vector3(8.0, 19.0, -272.0), {"bandage": 2, "scrap": 2}]]
 		4:
-			list = [[Vector3(5.0, 0, 55.0), {"bandage": 3}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
+			list = [[Vector3(4.0, 0, 51.0), {"bandage": 3, "pickaxe": 1}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
 	for i in range(list.size()):
 		var key := "loot_%d_%d" % [chapter, i]

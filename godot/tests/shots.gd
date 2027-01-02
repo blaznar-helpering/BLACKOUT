@@ -101,6 +101,41 @@ func _run() -> void:
 				var ahead: Vector3 = levels.point(k + 3) - at
 				await _shot(game, entry[0], at + Vector3(0, 0.2, 0), atan2(-ahead.x, -ahead.z), 0.1)
 		else:
-			await _shot(game, "19_cave", Vector3(0, 0.1, 50), 0.0, 0.15)
-			await _shot(game, "20_colossus", Vector3(8, 0.1, -2), 0.25, 0.4)
+			var boss: Node3D = game.levels.boss
+			await _shot(game, "19_dormant", Vector3(0, 0.1, 44), 0.0, 0.22)
+			game.player.global_position = Vector3(0, 0.1, 30)
+			await _wait(7.0)
+			game.health = 100000.0
+			await _shot(game, "20_awake", Vector3(0, 0.1, 6), 0.0, 0.42)
+			boss.set_process(false)
+			boss.position = Vector3(0, 0, -30)
+			boss.rotation.y = 0.0
+			await _shot(game, "21_front", Vector3(0, 0.1, 2), 0.0, 0.38)
+			await _shot(game, "22_close", Vector3(-7, 0.1, -17), -0.5, 0.75)
+			await _shot(game, "23_side", Vector3(27, 0.1, -28), PI * 0.5, 0.38)
+			await _shot(game, "24_back", Vector3(3, 0.1, -55), PI, 0.5)
+			boss.set_process(true)
+			game.health = 100000.0
+			boss.attack = "slam"
+			boss.attack_time = 0.0
+			boss.attack_hand = 1
+			boss.target = Vector3(5, 0, -16)
+			game.player.global_position = Vector3(5, 0.1, -6)
+			game.player.rotation.y = 0.0
+			await _wait(2.0)
+			await _shot(game, "25_hand_down", Vector3(5, 0.1, -9), 0.0, 0.1)
+			game.backpack.add("pickaxe", 1)
+			for i in range(2):
+				boss.position = boss.drops[i]["under"]
+				boss.detonate(boss.drops[i])
+				await _wait(2.5)
+			await _shot(game, "26_shattered", boss.position + Vector3(6, 0.1, 28), 0.2, 0.35)
+			boss.hand_health = [0, 0]
+			boss.phase = 3
+			await _wait(3.0)
+			await _shot(game, "27_crippled", boss.position + Vector3(0, 0.1, 27), 0.0, 0.25)
+			boss.position = boss.drops[2]["under"]
+			boss.detonate(boss.drops[2])
+			await _wait(5.0)
+			await _shot(game, "28_dead", boss.position + Vector3(0, 0.1, 27), 0.0, 0.15)
 	quit()
