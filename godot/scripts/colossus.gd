@@ -726,7 +726,7 @@ func _animate(delta: float) -> void:
 	var breath := sin(clock * 1.25)
 	var legs_left := int(hand_health[0] > 0) + int(hand_health[1] > 0)
 	# The body hangs between the Goliath arms, lower as they fail.
-	var wanted := [-6.2, -3.4, 0.0][legs_left]
+	var wanted: float = [-6.2, -3.4, 0.0][legs_left]
 	if state == "dormant":
 		wanted = -5.0
 	elif dead:
@@ -805,7 +805,7 @@ func _animate_goliath(delta: float) -> void:
 		var step: float = arm["step"]
 		var foot: Vector3 = arm["foot"]
 		var other_still: bool = float(goliath[1 - i]["step"]) >= 1.0
-		var attacking := (attack == "slam" and attack_hand == i) or attack == "shock" or planted[i] > 0.0
+		var attacking: bool = (attack == "slam" and attack_hand == i) or attack == "shock" or planted[i] > 0.0
 		# A hand lifts only while the other one is taking the weight.
 		if step >= 1.0 and other_still and not attacking and state == "fight" and foot.distance_to(home) > 2.6:
 			arm["from"] = foot

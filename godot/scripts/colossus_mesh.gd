@@ -198,7 +198,7 @@ static func crystals(length: float, radius: float, count: int, seed_value: int) 
 		var lean := (out + Vector3(0, rng.randf_range(0.2, 1.1), 0)).normalized()
 		var tall := rng.randf_range(0.8, 2.1) * (1.0 if i % 7 != 0 else 1.7)
 		var turn := Basis(Quaternion(Vector3.UP, lean)) * Basis(Vector3.UP, rng.randf() * TAU)
-		multi.set_instance_transform(i, Transform3D(turn.scaled_local(Vector3(tall * 0.9, tall, tall * 0.9)), Vector3(0, y, 0) + out * radius * 0.75))
+		multi.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(tall * 0.9, tall, tall * 0.9)), Vector3(0, y, 0) + out * radius * 0.75))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
 	return node
