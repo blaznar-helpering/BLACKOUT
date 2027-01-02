@@ -29,6 +29,9 @@ func _shot(game: Node, name: String, pos: Vector3, yaw: float, pitch: float) -> 
 	print("SHOT %s y=%.2f floor=%s" % [name, game.player.global_position.y, game.player.is_on_floor()])
 	root.get_texture().get_image().save_png("res://../shots/%s.png" % name)
 
+func _wild(game: Node, name: String, x: float, z: float, yaw: float, pitch: float) -> void:
+	await _shot(game, name, Vector3(x, game.wilds.height_at(x, z) + 0.2, z), yaw, pitch)
+
 func _run() -> void:
 	await _wait(0.5)
 	var saves := root.get_node("SaveManager")
@@ -45,15 +48,37 @@ func _run() -> void:
 	await _shot(game, "02_body", Vector3(0, 0.1, -2), 0.0, -1.1)
 	await _shot(game, "03_room_west", Vector3(-6, 0.1, -9), PI * 0.5, -0.15)
 	await _shot(game, "04_room_doorway", Vector3(-6, 0.1, -27), -PI * 0.5, -0.5)
-	await _shot(game, "05_corridor_end", Vector3(0, 0.1, -86), 0.0, 0.0)
-	await _shot(game, "06_rear", Vector3(0, 0.1, 20), PI, 0.0)
-	game.player.global_position = Vector3(0, 0.1, -93)
+	await _shot(game, "05_corridor_end", Vector3(0, 0.1, -158), 0.0, 0.0)
+	await _shot(game, "06_deep_room", Vector3(-6, 0.1, -121), PI * 0.5, -0.15)
+	await _shot(game, "06b_deep_room", Vector3(6, 0.1, -157), -PI * 0.5, -0.15)
+	game.player.global_position = Vector3(0, 0.1, -166)
 	await _wait(3.0)
 	game = await _ready_game()
 	print("AFTER EXIT chapter=%s pos=%s floor=%s" % [saves.current_save["chapter"], game.player.global_position, game.player.is_on_floor()])
-	await _shot(game, "07_forest", game.player.global_position, 0.0, 0.0)
-	await _shot(game, "08_forest_body", Vector3(0, 0.1, -10), 0.0, -1.1)
-	await _shot(game, "10_tree", Vector3(0, 0.1, -20), PI * 0.5, 0.35)
-	await _shot(game, "11_bush_pond", Vector3(0, 0.1, -9), -PI * 0.35, -0.25)
-	await _shot(game, "09_hill_door", Vector3(0, 0.1, -272), 0.0, 0.0)
+	await _wild(game, "07_forest", 0.0, 0.0, 0.0, 0.05)
+	await _wild(game, "08_trail", 18.0, -100.0, 0.15, 0.1)
+	await _wild(game, "09_river", -6.0, -255.0, 0.0, -0.15)
+	await _wild(game, "10_lake", -160.0, -440.0, PI * 0.5, -0.1)
+	await _wild(game, "11_ranger", 244.0, -150.0, -0.2, 0.15)
+	await _wild(game, "12_truck", -256.0, -104.0, 0.75, -0.05)
+	await _wild(game, "13_ruins", 235.0, -455.0, 0.0, 0.05)
+	await _wild(game, "14_door", 0.0, -622.0, 0.0, 0.15)
+	print("FPS %d draws %d tris %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	for chapter in [3, 4]:
+		saves.current_save["chapter"] = chapter
+		saves.save_game()
+		reload_current_scene()
+		await _wait(2.0)
+		game = await _ready_game()
+		if chapter == 3:
+			await _shot(game, "15_tunnel", Vector3(0, 0.1, -8), 0.0, 0.0)
+			var levels: Node = game.levels
+			for entry in [["16_chamber", -136.0], ["17_arm", -248.0], ["18_upper", -330.0]]:
+				var k: int = levels._nearest(entry[1])
+				var at: Vector3 = levels.point(k)
+				var ahead: Vector3 = levels.point(k + 3) - at
+				await _shot(game, entry[0], at + Vector3(0, 0.2, 0), atan2(-ahead.x, -ahead.z), 0.1)
+		else:
+			await _shot(game, "19_cave", Vector3(0, 0.1, 50), 0.0, 0.15)
+			await _shot(game, "20_colossus", Vector3(8, 0.1, -2), 0.25, 0.4)
 	quit()

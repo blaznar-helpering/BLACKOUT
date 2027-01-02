@@ -43,6 +43,10 @@ var night_environment: Environment
 var death_reason := ""
 var leaving := false
 var torch_light: SpotLight3D
+const WILDS_SCRIPT := preload("res://scripts/wilds.gd")
+const LEVELS_SCRIPT := preload("res://scripts/levels.gd")
+var wilds: Node3D
+var levels: Node3D
 
 func _ready() -> void:
 	if SaveManager.current_save.is_empty():
@@ -50,7 +54,7 @@ func _ready() -> void:
 	var chapter := int(SaveManager.current_save.get("chapter", 1))
 	get_tree().root.theme = UI.theme()
 	UI.overlay(self, preload("res://shaders/post.gdshader"), 0)
-	add_child(SOUND.ambient(chapter >= 2))
+	add_child(SOUND.ambient(chapter == 2))
 	_spawn_player()
 	body_model = BODY_SCRIPT.new()
 	player.add_child(body_model)
@@ -72,19 +76,31 @@ func _ready() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
-	if chapter >= 2:
-		await _build_chapter_two_world()
+	if chapter == 2:
+		_build_outdoor_environment()
+		wilds = WILDS_SCRIPT.new()
+		add_child(wilds)
+		await wilds.build(self)
 		if not is_inside_tree():
 			return
-		_build_chapter_two_objectives()
+		player.position.y = wilds.height_at(player.position.x, player.position.z) + 0.2
 		_build_survival_supplies()
 		survival = SURVIVAL_SCRIPT.new()
 		add_child(survival)
 		survival.setup(self)
-		DECOR.forest(self, SaveManager.get_graphics_preset())
-		if SaveManager.get_graphics_preset() == "Ultra":
-			ULTRA.forest(self)
 		_restore_structures()
+	elif chapter >= 3:
+		levels = LEVELS_SCRIPT.new()
+		add_child(levels)
+		await levels.build(self, chapter)
+		if not is_inside_tree():
+			return
+		torch_light.visible = true
+		torch_light.spot_range = 40.0
+		torch_light.spot_angle = 38.0
+		torch_light.light_energy = 3.0
+		if is_instance_valid(camera):
+			camera.far = maxf(camera.far, 200.0)
 	else:
 		await _build_facility_map()
 		DECOR.facility(self)
@@ -92,8 +108,8 @@ func _ready() -> void:
 		_build_spawn_console()
 		_build_spawn_rear_hub()
 		_build_chapter_objectives()
-		for i in range(6):
-			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 6.0), i % 3 == 0, Color(0.16, 0.17, 0.18))
+		for i in range(16):
+			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 10.0), i % 3 == 0, Color(0.16, 0.17, 0.18))
 	var preview := get_node_or_null("ArrivalPreview")
 	if is_instance_valid(preview):
 		preview.queue_free()
@@ -131,13 +147,16 @@ func _process(delta: float) -> void:
 		status_message_time = maxf(0.0, status_message_time - delta)
 		if status_message_time == 0.0 and is_instance_valid(status_message_label):
 			status_message_label.text = ""
-	if is_instance_valid(player) and player.global_position.y < -6.0:
-		var back_z: float = clampf(player.global_position.z, -270.0, 0.0) if int(SaveManager.current_save.get("chapter", 1)) >= 2 else 0.0
-		player.global_position = Vector3(0, 0.2, back_z)
+	if is_instance_valid(player) and player.global_position.y < -12.0:
+		var back := Vector3(0, 0.2, 0)
+		if wilds != null and not wilds.heights.is_empty():
+			back = player.global_position.clamp(Vector3(-380, 0, -620), Vector3(380, 0, 20))
+			back.y = wilds.height_at(back.x, back.z) + 0.5
+		player.global_position = back
 		player.velocity = Vector3.ZERO
 		player.set("fall_tracking", false)
 	if not paused:
-		if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+		if int(SaveManager.current_save.get("chapter", 1)) == 2:
 			_update_exhaustion(delta)
 			if survival_dead: return
 			survival_elapsed += delta
@@ -262,73 +281,19 @@ func _build_spawn_rear_hub() -> void:
 	alarm.omni_range = 10.0
 	add_child(alarm)
 
-func _build_chapter_two_world() -> void:
-	# Chapter 02: a cold wilderness valley beyond the facility perimeter.
-	var ground := _material(Color(0.1, 0.13, 0.085), 0.0, 0.98, Color.BLACK, "ground")
-	var rock := _material(Color(0.14, 0.145, 0.13), 0.0, 0.92, Color.BLACK, "rock")
-	var bark := _material(Color(0.17, 0.12, 0.075), 0.0, 0.95, Color.BLACK, "bark")
-	var foliage := _material(Color(0.035, 0.075, 0.052), 0.0, 1.0)
-	var trail := _material(Color(0.2, 0.16, 0.11), 0.0, 1.0, Color.BLACK, "ground")
-	_add_box(self, "ValleyGround", Vector3(100, 1.0, 320), Vector3(0, -0.65, -135), ground, true)
-	await get_tree().process_frame
-	_add_box(self, "WildernessTrail", Vector3(7.0, 0.08, 294), Vector3(0, -0.08, -137), trail)
-	await get_tree().process_frame
-	# Tall rock walls frame a winding-feeling route and prevent wandering off-map.
-	for side in [-1.0, 1.0]:
-		for i in range(17):
-			var z := 12.0 - i * 18.0
-			var height := 10.0 + float((i * 7) % 5)
-			var cliff := MeshInstance3D.new()
-			cliff.mesh = DECOR.rock(Vector3(10.0 + float(i % 3) * 3.0, height, 20.0), i * 7 + int(side) + 3)
-			cliff.position = Vector3(side * (15.0 + float(i % 2) * 2.0), height * 0.5 - 0.2, z)
-			cliff.material_override = rock
-			add_child(cliff)
-			await get_tree().process_frame
-		# Tree trunks and canopies create a forest corridor.
-		for i in range(42):
-			var z := 8.0 - float(i) * 6.8
-			var x: float = float(side) * (6.8 + float((i * 5) % 3) * 0.5)
-			var trunk := MeshInstance3D.new()
-			var trunk_mesh := CylinderMesh.new()
-			trunk_mesh.top_radius = 0.22
-			trunk_mesh.bottom_radius = 0.42
-			trunk_mesh.height = 5.2 + float(i % 3)
-			trunk.mesh = trunk_mesh
-			trunk.position = Vector3(x, trunk_mesh.height * 0.5 - 0.2, z)
-			trunk.material_override = bark
-			add_child(trunk)
-			await get_tree().process_frame
-			var leaf_count := 90 if SaveManager.get_graphics_preset() == "Battery Saver" else (260 if SaveManager.get_graphics_preset() == "Ultra" else 160)
-			var crown := TEXTURES.leaf_cluster(leaf_count, 2.3, 0.85)
-			crown.position = Vector3(x, 5.0 + float(i % 2), z)
-			add_child(crown)
-			await get_tree().process_frame
-	# Distant facility floodlights fade behind the player; the route ends at the sealed hill door.
-	_add_box(self, "FacilityPerimeterWall", Vector3(18, 5, 1.0), Vector3(0, 2.0, 12.0), rock, true)
-	await get_tree().process_frame
-	_add_box(self, "HillDoorFrame", Vector3(5.0, 6.0, 1.2), Vector3(0, 2.8, -283.0), bark)
-	await get_tree().process_frame
-	_add_box(self, "HillDoor", Vector3(3.4, 4.8, 0.5), Vector3(0, 2.4, -283.6), darken_material())
-	await get_tree().process_frame
-	for wall in [[Vector3(0.5, 12, 300), Vector3(-9.8, 5, -136)], [Vector3(0.5, 12, 300), Vector3(9.8, 5, -136)], [Vector3(20, 12, 0.5), Vector3(0, 5, 12.4)], [Vector3(20, 12, 0.5), Vector3(0, 5, -284.5)]]:
-		var barrier := StaticBody3D.new()
-		barrier.position = wall[1]
-		var barrier_shape := CollisionShape3D.new()
-		var barrier_box := BoxShape3D.new()
-		barrier_box.size = wall[0]
-		barrier_shape.shape = barrier_box
-		barrier.add_child(barrier_shape)
-		add_child(barrier)
+func _build_outdoor_environment() -> void:
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.16, 0.2, 0.23)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.55, 0.52)
+	env.ambient_light_color = Color(0.5, 0.55, 0.55)
 	env.ambient_light_energy = 1.5
 	night_environment = env
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(env)
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.2, 0.25, 0.29)
+	env.fog_density = 0.0048
+	env.fog_sky_affect = 0.0
 	sky_material = ShaderMaterial.new()
 	sky_material.shader = preload("res://shaders/sky.gdshader")
 	var sky_resource := Sky.new()
@@ -338,52 +303,32 @@ func _build_chapter_two_world() -> void:
 	env.background_mode = Environment.BG_SKY
 	sky.environment = env
 	add_child(sky)
-	await get_tree().process_frame
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, -28, 0)
-	moon.light_color = Color(0.55, 0.62, 0.58)
+	moon.light_color = Color(0.62, 0.7, 0.72)
 	moon.light_energy = 1.1
 	moon.shadow_enabled = SaveManager.get_graphics_preset() != "Battery Saver"
+	moon.directional_shadow_max_distance = 55.0
 	add_child(moon)
-	await get_tree().process_frame
+	var camera := player.get_node("Camera3D") as Camera3D
+	camera.far = 1400.0
 
-func darken_material() -> Material:
-	return _material(Color(0.025, 0.032, 0.03), 0.55, 0.5)
-
-func _build_chapter_two_objectives() -> void:
-	var start := Label3D.new()
-	start.text = "CHAPTER 02  //  THE OUTSIDE"
-	start.font_size = 42
-	start.position = Vector3(0, 3.2, 6.0)
-	start.modulate = Color(0.86, 0.78, 0.61)
-	add_child(start)
-	var trigger := Area3D.new()
-	trigger.name = "ChapterThreeDoorTrigger"
-	trigger.position = Vector3(0, 1.0, -281.0)
-	trigger.collision_layer = 0
-	trigger.collision_mask = 1
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(5.0, 3.0, 4.0)
-	shape.shape = box
-	trigger.add_child(shape)
-	add_child(trigger)
-	trigger.body_entered.connect(_on_chapter_two_door_entered)
-
-func _on_chapter_two_door_entered(body: Node3D) -> void:
-	if body != player:
+# Fade to black, then reload into the next chapter.
+func _advance_chapter(chapter: int, title: String, checkpoint: String) -> void:
+	if leaving:
 		return
-	var shelters := 0
-	var walls := 0
-	for record in placed_structures:
-		if record.get("piece") == "Camp shelter": shelters += 1
-		elif record.get("piece") == "Wall": walls += 1
-	if shelters < 1 or walls < 4:
-		_set_status_message("THE DOOR WON'T OPEN. BUILD 1 SHELTER (%d/1) AND 4 WALLS (%d/4)" % [mini(shelters, 1), mini(walls, 4)])
-		return
-	SaveManager.set_world_flag("chapter_2_complete", true)
-	SaveManager.set_checkpoint(2, "The Outside", "hill_door", Vector3(0, 0, -275))
-	_set_status_message("CHAPTER 02 COMPLETE — THE HILL DOOR IS SEALED")
+	leaving = true
+	SaveManager.set_checkpoint(chapter, title, checkpoint, Vector3.ZERO)
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(fade)
+	var tween := create_tween()
+	tween.tween_property(fade, "color:a", 1.0, 0.7)
+	tween.tween_callback(func() -> void: get_tree().reload_current_scene.call_deferred())
 
 func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate()
@@ -391,12 +336,13 @@ func _spawn_player() -> void:
 	player.connect("fall_damaged", _on_fall_damage)
 	var data := SaveManager.load_game()
 	var spawn := Vector3(0, 0, 0)
-	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
-		spawn = Vector3(0.0, 0.0, 0.0)
-	elif not data.is_empty():
+	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	if not data.is_empty():
 		var saved := Vector3(float(data.get("position_x", 0.0)), float(data.get("position_y", 0.0)), float(data.get("position_z", 0.0)))
 		# Recover safely if an older save stored a position outside the built level.
-		if absf(saved.x) <= 14.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -90.0 and saved.z <= 35.0:
+		if chapter == 1 and absf(saved.x) <= 19.0 and saved.y >= -0.5 and saved.y <= 2.0 and saved.z >= -166.0 and saved.z <= 35.0:
+			spawn = saved
+		elif chapter == 2 and absf(saved.x) < 395.0 and saved.z > -632.0 and saved.z < 35.0:
 			spawn = saved
 	player.position = spawn
 	if data.is_empty() or spawn == Vector3.ZERO:
@@ -414,7 +360,7 @@ func _build_hud() -> void:
 	panel.add_child(hud_stack)
 	hud_label = Label.new()
 	var chapter_number := int(SaveManager.current_save.get("chapter", 1))
-	var chapter_title := "CHAPTER 02  //  THE OUTSIDE" if chapter_number >= 2 else "CHAPTER 01  //  THE INCIDENT"
+	var chapter_title: String = ["CHAPTER 01  //  THE INCIDENT", "CHAPTER 02  //  THE OUTSIDE", "CHAPTER 03  //  THE TUNNELS", "CHAPTER 04  //  THE COLOSSUS"][clampi(chapter_number, 1, 4) - 1]
 	hud_label.text = chapter_title
 	hud_label.add_theme_color_override("font_color", Color(0.82, 0.79, 0.70))
 	hud_stack.add_child(hud_label)
@@ -433,7 +379,7 @@ func _build_hud() -> void:
 	stamina_bar.value = 100.0
 	stamina_bar.show_percentage = false
 	hud_stack.add_child(stamina_bar)
-	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+	if int(SaveManager.current_save.get("chapter", 1)) == 2:
 		survival_label = Label.new()
 		hud_stack.add_child(survival_label)
 		_update_survival()
@@ -451,7 +397,7 @@ func _build_hud() -> void:
 	light_button.add_to_group("touch_ui")
 	light_button.pressed.connect(func() -> void: torch_light.visible = not torch_light.visible)
 	layer.add_child(light_button)
-	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
+	if int(SaveManager.current_save.get("chapter", 1)) == 2:
 		_build_construction_hud(layer)
 	# Add touch controls last so they render above every other HUD element.
 	if mobile_controls:
@@ -541,6 +487,9 @@ func _use_focused_object() -> void:
 	body_model.swing_hands()
 	if target != null and target.is_in_group("resource_node"):
 		_gather(target)
+	elif target != null and target.is_in_group("action"):
+		var action: Callable = target.get_meta("action")
+		action.call()
 	elif target != null and target.is_in_group("survival_use"):
 		survival.use(target)
 	elif target != null and target.is_in_group("log"):
@@ -583,7 +532,7 @@ func _build_chapter_objectives() -> void:
 		pickup.body_entered.connect(_on_keycard_body_entered.bind(pickup))
 	var exit_zone := Area3D.new()
 	exit_zone.name = "ChapterExitTrigger"
-	exit_zone.position = Vector3(0.0, 1.0, -93.0)
+	exit_zone.position = Vector3(0.0, 1.0, -166.0)
 	exit_zone.collision_layer = 0
 	exit_zone.collision_mask = 1
 	var exit_shape := CollisionShape3D.new()
@@ -597,7 +546,7 @@ func _build_chapter_objectives() -> void:
 	sign_label.text = "EXIT"
 	sign_label.font_size = 96
 	sign_label.pixel_size = 0.008
-	sign_label.position = Vector3(0.0, 3.0, -96.0)
+	sign_label.position = Vector3(0.0, 3.0, -170.0)
 	add_child(sign_label)
 
 func _on_keycard_body_entered(body: Node3D, pickup: Area3D) -> void:
@@ -621,28 +570,18 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	# Let those saves advance into Chapter 02 when the player reaches the exit again.
 	SaveManager.set_objective_state("reach_exit", true)
 	SaveManager.set_world_flag("chapter_1_complete", true)
-	SaveManager.set_checkpoint(2, "The Outside", "forest_entry", Vector3(0, 0, 0))
-	if leaving:
-		return
-	leaving = true
-	var layer := CanvasLayer.new()
-	layer.layer = 50
-	add_child(layer)
-	var fade := ColorRect.new()
-	fade.color = Color(0, 0, 0, 0)
-	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(fade)
-	var tween := create_tween()
-	tween.tween_property(fade, "color:a", 1.0, 0.7)
-	tween.tween_callback(func() -> void: get_tree().reload_current_scene.call_deferred())
+	_advance_chapter(2, "The Outside", "forest_entry")
 
 func _refresh_objective_hud() -> void:
 	if not is_instance_valid(objective_label):
 		return
 	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
-	if int(SaveManager.current_save.get("chapter", 1)) >= 2:
-		objective_label.text = "OBJECTIVE  //  Follow the trail to the sealed hill door"
+	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	if chapter == 2:
+		objective_label.text = "OBJECTIVE  //  Find the three power core parts"
+	elif chapter >= 3:
+		objective_label.text = "OBJECTIVE  //  Go into the mountain"
 	elif bool(flags.get("chapter_1_complete", false)):
 		objective_label.text = "OBJECTIVE COMPLETE  //  CHAPTER 01"
 	elif int(inventory.get("security_keycard", 0)) > 0:
@@ -1017,12 +956,28 @@ func _build_survival_supplies() -> void:
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
 	hunger = float(flags.get("hunger", 100.0))
 	hydration = float(flags.get("hydration", 100.0))
-	for i in range(10):
-		var z := -12.0 - i * 27.0
-		var side := 1.0 if i % 2 == 0 else -1.0
-		_make_resource("food", "BERRY BUSH", Vector3(side * 4.5, 0.5, z), Vector3(1.1, 1.0, 1.1), Color(0.16, 0.09, 0.12), 3, 60.0)
-		if i % 2 == 0:
-			_make_resource("water", "SPRING", Vector3(-side * 5.0, 0.15, z - 12.0), Vector3(2.0, 0.3, 2.0), Color(0.08, 0.22, 0.28), 5, 30.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1207
+	for i in range(100):
+		var x := rng.randf_range(-370.0, 370.0)
+		var z := rng.randf_range(-610.0, 10.0)
+		# The first few are always close to the start and the main trail.
+		if i < 24:
+			x = (1.0 if i % 2 == 0 else -1.0) * rng.randf_range(6.0, 16.0) + (10.0 if i > 6 else 0.0)
+			z = -14.0 - i * 17.0
+		var ground: float = wilds.height_at(x, z)
+		if ground < -0.7:
+			continue
+		if i % 5 == 0:
+			_make_resource("water", "SPRING", Vector3(x, ground + 0.15, z), Vector3(2.0, 0.3, 2.0), Color(0.08, 0.22, 0.28), 5, 30.0)
+		elif i % 5 < 3:
+			_make_resource("food", "BERRY BUSH", Vector3(x, ground + 0.5, z), Vector3(1.1, 1.0, 1.1), Color(0.16, 0.09, 0.12), 3, 60.0)
+		else:
+			_make_resource("timber", "DEAD TREE - CHOP", Vector3(x, ground + 1.2, z), Vector3(0.9, 2.4, 0.9), Color(0.28, 0.17, 0.08), 3, 90.0)
+	var shore := Vector3(-178.0, 0.0, -440.0)
+	shore.y = wilds.height_at(shore.x, shore.z) + 0.15
+	var lake := _make_resource("pond", "LAKE - DRINK OR FISH", shore, Vector3(3.6, 0.3, 3.6), Color(0.05, 0.16, 0.24), 999, 1.0)
+	lake.add_to_group("pond")
 
 func _fell_tree(tree: Node3D) -> void:
 	var home := tree.position
@@ -1034,7 +989,7 @@ func _fell_tree(tree: Node3D) -> void:
 	fall.tween_callback(func() -> void:
 		tree.visible = false
 		for i in range(3):
-			var wood_log: RigidBody3D = PROPS.spawn(self, Vector3(home.x + inward * (0.8 + i * 0.8), 1.0, home.z), true, Color(0.28, 0.17, 0.08))
+			var wood_log: RigidBody3D = PROPS.spawn(self, Vector3(home.x + inward * (0.8 + i * 0.8), home.y + 0.6, home.z), true, Color(0.28, 0.17, 0.08))
 			wood_log.rotation.x = PI * 0.5
 			wood_log.scale = Vector3.ONE
 			wood_log.add_to_group("log")
@@ -1166,9 +1121,6 @@ func _build_construction_hud(layer: CanvasLayer) -> void:
 	building_panel.add_to_group("touch_ui")
 	building_panel.hide()
 	_populate_building()
-	for i in range(14):
-		var side := 1.0 if i % 2 == 0 else -1.0
-		_make_resource("timber", "DEAD TREE - CHOP", Vector3(side * 5.5, 1.2, -20.0 - i * 18.0), Vector3(0.9, 2.4, 0.9), Color(0.28, 0.17, 0.08), 3, 90.0)
 
 func _toggle_building() -> void:
 	if paused or not is_instance_valid(building_panel):
@@ -1223,7 +1175,7 @@ func _place_structure(piece: String) -> void:
 	var pos := player.global_position + forward * 4.0
 	pos.y = 0.0
 	# Keep construction inside the outdoor play area and away from its boundary.
-	if absf(pos.x) > 7.0 or pos.z > 8.0 or pos.z < -277.0:
+	if absf(pos.x) > 390.0 or pos.z > 8.0 or pos.z < -620.0 or wilds.height_at(pos.x, pos.z) < -0.8:
 		_set_status_message("CANNOT BUILD HERE")
 		return
 	var angle := snappedf(atan2(forward.x, forward.z), PI / 2.0)
@@ -1242,7 +1194,9 @@ func _restore_structures() -> void:
 
 func _spawn_structure(record: Dictionary) -> void:
 	var root := Node3D.new()
-	root.position = Vector3(float(record.get("x", 0)), 0.0, float(record.get("z", 0)))
+	var x := float(record.get("x", 0))
+	var z := float(record.get("z", 0))
+	root.position = Vector3(x, wilds.height_at(x, z), z)
 	root.rotation.y = float(record.get("angle", 0))
 	add_child(root)
 	var wood := _material(Color(0.28, 0.17, 0.08), 0.0, 0.9)
@@ -1313,6 +1267,7 @@ func _survival_death() -> void:
 func _retry_survival() -> void:
 	SaveManager.set_world_flag("hunger", 100.0)
 	SaveManager.set_world_flag("hydration", 100.0)
+	SaveManager.save_player_position(Vector3.ZERO)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
