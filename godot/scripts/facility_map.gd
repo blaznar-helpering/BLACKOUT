@@ -71,12 +71,12 @@ func _create_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, mat
 		parent.add_child(body)
 
 func _in_doorway(z: float) -> bool:
-	for center in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0]:
+	for center in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0, -103.0, -121.0, -139.0, -157.0]:
 		if absf(z - float(center)) < 1.8:
 			return true
 	return false
 
-func _room_shell(center_x: float, center_z: float, room_name: String, width := 10.0, depth := 12.0) -> void:
+func _room_shell(center_x: float, center_z: float, room_name: String, width := 14.0, depth := 16.0) -> void:
 	var left := center_x - width * 0.5
 	var right := center_x + width * 0.5
 	var front := center_z + depth * 0.5
@@ -98,17 +98,20 @@ func _room_shell(center_x: float, center_z: float, room_name: String, width := 1
 	_box(self, room_name + "_SignGlow", Vector3(0.04, 0.045, 1.8), Vector3(inward_x + (0.13 if center_x < 0.0 else -0.13), 3.48, center_z), indicator)
 
 func _build_central_spine() -> void:
-	_box(self, "SpineFloor", Vector3(8.0, 0.3, 152.0), Vector3(0, -0.2, -21), floor_mat, true)
-	_box(self, "SpineCeiling", Vector3(8.0, 0.25, 152.0), Vector3(0, 4.75, -21), dark_metal)
+	# Split into lengths so every part of the corridor gets its own lights.
+	for i in range(15):
+		var middle := 47.5 - i * 15.0
+		_box(self, "SpineFloor_%d" % i, Vector3(8.0, 0.3, 15.0), Vector3(0, -0.2, middle), floor_mat, true)
+		_box(self, "SpineCeiling_%d" % i, Vector3(8.0, 0.25, 15.0), Vector3(0, 4.75, middle), dark_metal)
 	# One 3 m opening per room, plus a closed end wall.
-	var wall_sections := [[36.0, 30.5], [27.5, 12.5], [9.5, -7.5], [-10.5, -25.5], [-28.5, -43.5], [-46.5, -65.5], [-68.5, -83.5], [-86.5, -96.5]]
-	_box(self, "SpineEndWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, -96.8), concrete, true)
+	var wall_sections := [[36.0, 30.5], [27.5, 12.5], [9.5, -7.5], [-10.5, -25.5], [-28.5, -43.5], [-46.5, -65.5], [-68.5, -83.5], [-86.5, -101.5], [-104.5, -119.5], [-122.5, -137.5], [-140.5, -155.5], [-158.5, -170.5]]
+	_box(self, "SpineEndWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, -170.8), concrete, true)
 	for section in wall_sections:
 		var middle: float = (float(section[0]) + float(section[1])) * 0.5
 		var length: float = absf(float(section[0]) - float(section[1]))
 		_box(self, "SpineLeftWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(-4, 2.3, middle), concrete, true)
 		_box(self, "SpineRightWall_%s" % str(section[0]), Vector3(0.3, 5.0, length), Vector3(4, 2.3, middle), concrete, true)
-	for i in range(24):
+	for i in range(42):
 		var z := -i * 4.0 - 2.0
 		if _in_doorway(z):
 			continue
@@ -120,34 +123,43 @@ func _build_central_spine() -> void:
 func _build_side_wings() -> void:
 	# Three large functional spaces branch off each side of the main corridor.
 	var rooms := [
-		[-9.5, -9.0, "WEST_SECURITY"],
-		[9.5, -9.0, "EAST_OBSERVATION"],
-		[-9.5, -27.0, "WEST_MEDICAL"],
-		[9.5, -27.0, "EAST_LAB"],
-		[-9.5, -45.0, "WEST_STORAGE"],
-		[9.5, -45.0, "EAST_CONTAINMENT"],
-		[-9.5, 11.0, "WEST_INTAKE"],
-		[9.5, 11.0, "EAST_BRIEFING"],
-		[-9.5, 29.0, "WEST_EQUIPMENT"],
-		[9.5, 29.0, "EAST_MAINTENANCE"],
-		[-9.5, -67.0, "WEST_ARCHIVES"],
-		[9.5, -67.0, "EAST_POWER_PLANT"],
-		[-9.5, -85.0, "WEST_DECONTAMINATION"],
-		[9.5, -85.0, "EAST_SPECIMEN_STORAGE"]
+		[-11.5, -9.0, "WEST_SECURITY"],
+		[11.5, -9.0, "EAST_OBSERVATION"],
+		[-11.5, -27.0, "WEST_MEDICAL"],
+		[11.5, -27.0, "EAST_LAB"],
+		[-11.5, -45.0, "WEST_STORAGE"],
+		[11.5, -45.0, "EAST_CONTAINMENT"],
+		[-11.5, 11.0, "WEST_INTAKE"],
+		[11.5, 11.0, "EAST_BRIEFING"],
+		[-11.5, 29.0, "WEST_EQUIPMENT"],
+		[11.5, 29.0, "EAST_MAINTENANCE"],
+		[-11.5, -67.0, "WEST_ARCHIVES"],
+		[11.5, -67.0, "EAST_POWER_PLANT"],
+		[-11.5, -85.0, "WEST_DECONTAMINATION"],
+		[11.5, -85.0, "EAST_SPECIMEN_STORAGE"],
+		[-11.5, -103.0, "WEST_SERVER_HALL"],
+		[11.5, -103.0, "EAST_CANTEEN"],
+		[-11.5, -121.0, "WEST_DORMITORY"],
+		[11.5, -121.0, "EAST_SURGERY"],
+		[-11.5, -139.0, "WEST_DARKROOM"],
+		[11.5, -139.0, "EAST_GROWTH_LAB"],
+		[-11.5, -157.0, "WEST_LOADING_BAY"],
+		[11.5, -157.0, "EAST_CORE_TESTING"]
 	]
 	for room in rooms:
 		_room_shell(float(room[0]), float(room[1]), str(room[2]))
 		var x: float = signf(float(room[0])) * 4.3
-		_box(self, str(room[2]) + "_FloorJoin", Vector3(0.7, 0.3, 12.0), Vector3(x, -0.2, float(room[1])), floor_mat, true)
-		_box(self, str(room[2]) + "_CeilingJoin", Vector3(0.7, 0.25, 12.0), Vector3(x, 4.75, float(room[1])), dark_metal)
+		_box(self, str(room[2]) + "_FloorJoin", Vector3(0.7, 0.3, 16.0), Vector3(x, -0.2, float(room[1])), floor_mat, true)
+		_box(self, str(room[2]) + "_CeilingJoin", Vector3(0.7, 0.25, 16.0), Vector3(x, 4.75, float(room[1])), dark_metal)
 		var room_light := OmniLight3D.new()
 		room_light.position = Vector3(float(room[0]), 3.9, float(room[1]))
 		room_light.light_color = Color(0.75, 0.72, 0.65)
 		room_light.light_energy = 0.7 * brightness
-		room_light.omni_range = 8.5
+		room_light.omni_range = 12.0
 		add_child(room_light)
 
 func _build_room_furnishings() -> void:
+	_build_deep_rooms()
 	# Security checkpoint: desks, equipment racks and a lit status wall.
 	_box(self, "SecurityDesk", Vector3(4.0, 0.95, 1.0), Vector3(-10.0, 0.45, -7.0), dark_metal)
 	_box(self, "SecurityDeskTop", Vector3(4.1, 0.1, 1.1), Vector3(-10.0, 0.98, -7.0), trim)
@@ -235,8 +247,40 @@ func _build_room_furnishings() -> void:
 		_box(self, "SpecimenLocker_%d" % i, Vector3(1.25, 3.3, 1.1), Vector3(sx, 1.65, -85.0), dark_metal)
 		_box(self, "SpecimenWindow_%d" % i, Vector3(0.82, 2.1, 0.08), Vector3(sx, 1.8, -84.42), glass)
 
+func _build_deep_rooms() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 903
+	for i in range(4):
+		var z := -103.0 - i * 18.0
+		for side in [-1.0, 1.0]:
+			var x: float = float(side) * 11.5
+			var id := "Deep_%d_%d" % [i, int(side) + 1]
+			match (i * 2 + int(side > 0.0)) % 4:
+				0: # Server racks
+					for k in range(8):
+						var pos := Vector3(x - 3.0 + (k % 4) * 2.0, 1.5, z - 3.5 + (k / 4) * 7.0)
+						_box(self, id + "_Rack%d" % k, Vector3(1.0, 3.0, 1.4), pos, dark_metal, true)
+						_box(self, id + "_RackLed%d" % k, Vector3(0.7, 0.04, 0.04), pos + Vector3(0, 0.8, 0.72), indicator)
+				1: # Long tables and benches
+					for k in range(3):
+						var tz := z - 4.5 + k * 4.5
+						_box(self, id + "_Table%d" % k, Vector3(6.0, 0.12, 1.3), Vector3(x, 0.9, tz), trim, true)
+						_box(self, id + "_Leg%d" % k, Vector3(5.4, 0.85, 0.15), Vector3(x, 0.42, tz), dark_metal)
+						_box(self, id + "_Bench%d" % k, Vector3(6.0, 0.12, 0.45), Vector3(x, 0.5, tz + 1.1), dark_metal, true)
+				2: # Bunks
+					for k in range(6):
+						var pos := Vector3(x - 3.6 + (k % 3) * 3.6, 0.5, z - 4.0 + (k / 3) * 8.0)
+						for level in range(2):
+							_box(self, id + "_Bunk%d_%d" % [k, level], Vector3(1.3, 0.22, 2.6), pos + Vector3(0, level * 1.3, 0), concrete, level == 0)
+						_box(self, id + "_Post%d" % k, Vector3(0.12, 2.4, 0.12), pos + Vector3(0.65, 0.7, 1.3), trim)
+				_: # Stacked cargo
+					for k in range(22):
+						var size := rng.randf_range(0.7, 1.4)
+						var pos := Vector3(x + rng.randf_range(-4.5, 4.5), size * 0.5 - 0.05, z + rng.randf_range(-5.5, 5.5))
+						_box(self, id + "_Cargo%d" % k, Vector3(size, size, size), pos, trim if k % 3 == 0 else concrete, true)
+
 func _build_lighting() -> void:
-	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0, -67.0, -77.0, -87.0, -94.0]
+	var light_positions := [-7.0, -17.0, -27.0, -37.0, -47.0, -57.0, -67.0, -77.0, -87.0, -97.0, -107.0, -117.0, -127.0, -137.0, -147.0, -157.0, -166.0]
 	var step := 2 if preset == "Battery Saver" else 1
 	for i in range(0, light_positions.size(), step):
 		var lamp := OmniLight3D.new()

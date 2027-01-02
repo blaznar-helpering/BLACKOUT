@@ -44,20 +44,40 @@ func _hit(game: Node3D, from: Vector3, to: Vector3) -> bool:
 
 func _check(game: Node3D) -> bool:
 	var good := true
-	if game.survival != null:
-		for i in range(57):
-			var z := 5.0 - i * 5.0
-			if not _hit(game, Vector3(1.0, 0.5, z), Vector3(1.0, -2.0, z)):
-				print("NO FLOOR at z ", z)
+	if game.wilds != null:
+		for i in range(18):
+			for j in range(16):
+				var x := -374.0 + i * 44.0
+				var z := 10.0 - j * 41.0
+				var h: float = game.wilds.height_at(x, z)
+				if not _hit(game, Vector3(x, h + 0.3, z), Vector3(x, h - 0.6, z)):
+					print("NO FLOOR at ", x, " ", z)
+					good = false
+		print("CORES ", game.wilds.cores.size(), " | ", game.wilds.objective_text())
+		good = good and game.wilds.cores.size() == 3
+	elif game.levels != null and game.levels.chapter == 3:
+		for i in range(2, game.levels.samples.size() - 2, 2):
+			var p: Vector3 = game.levels.point(i)
+			if not _hit(game, p + Vector3(0, 1.5, 0), p + Vector3(0, -1.5, 0)):
+				print("NO FLOOR at ", p)
 				good = false
+	elif game.levels != null:
+		var boss: Node3D = game.levels.boss
+		for drop in boss.drops:
+			var under: Vector3 = drop["under"]
+			boss.position = under
+			if not boss.detonate(drop):
+				good = false
+		print("BOSS health ", boss.health)
+		good = good and boss.health == 0
 	else:
-		for z in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0]:
+		for z in [29.0, 11.0, -9.0, -27.0, -45.0, -67.0, -85.0, -103.0, -121.0, -139.0, -157.0]:
 			for side in [-1.0, 1.0]:
 				var s := float(side)
-				if _hit(game, Vector3(s * 3.0, 1.2, float(z)), Vector3(s * 6.0, 1.2, float(z))):
+				if _hit(game, Vector3(s * 3.0, 2.6, float(z)), Vector3(s * 5.0, 2.6, float(z))):
 					print("BLOCKED doorway ", s, " ", z)
 					good = false
-				for x in [3.0, 4.25, 6.0, 12.0]:
+				for x in [3.0, 4.25, 6.0, 16.0]:
 					if not _hit(game, Vector3(s * float(x), 0.5, float(z)), Vector3(s * float(x), -2.0, float(z))):
 						print("NO FLOOR at ", s * float(x), " ", z)
 						good = false

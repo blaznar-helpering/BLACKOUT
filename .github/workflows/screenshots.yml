@@ -16,7 +16,7 @@ jobs:
           unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
           ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
           mkdir -p shots
-          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ./Godot_v4.4.1-stable_linux.x86_64 --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 --script res://tests/shots.gd 2>&1 | tee shots/log.txt || true
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ./Godot_v4.4.1-stable_linux.x86_64 --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 --script res://tests/shots.gd 2>&1 | tee shots/log.txt || true
       - name: Save screenshots to the test branch
         run: |
           git config user.name github-actions

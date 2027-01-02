@@ -33,10 +33,10 @@ jobs:
           ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit 2>&1 | tee import.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error" import.log; then exit 1; fi
 
-      - name: Play both chapters briefly
+      - name: Play every chapter briefly
         shell: bash
         run: |
-          for chapter in 1 2; do
+          for chapter in 1 2 3 4; do
             BLACKOUT_CHAPTER=$chapter timeout 180 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --script res://tests/smoke.gd 2>&1 | tee run$chapter.log
             if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error" run$chapter.log; then exit 1; fi
             grep -q "SMOKE OK" run$chapter.log
