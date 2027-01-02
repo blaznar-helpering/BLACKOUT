@@ -26,16 +26,25 @@ Introduce the facility, establish the tone, teach the core player interactions, 
 4. **First-person immersion:** Keep the camera grounded in the protagonist's perspective.
 5. **Mobile-aware interaction:** Interactions and navigation must remain practical on touchscreens as well as PC.
 
+## Opening sequence — locked direction
+
+The protagonist is a scientist who already works at the underground research facility. The opening takes place before the main facility exploration:
+
+1. **The last grocery run:** The protagonist finishes shopping very late at night, around midnight, and loads the groceries into the car.
+2. **The drive:** The protagonist starts driving home on quiet roads.
+3. **The collision:** A reckless truck driver who is drunk loses control and hits the protagonist's car. Keep this non-graphic: a sudden impact, sound cut, and fade to black.
+4. **Blackout:** Time and the transition are deliberately unclear. Do not show or explain how the protagonist is moved.
+5. **Researcher recovery unit:** The protagonist wakes in a medical bed inside the research facility where they work. Emergency lighting and an unusually quiet facility establish that something is wrong.
+6. **First-person control:** The player gets out of the recovery area and begins exploring. The protagonist does not yet know how they got back to the facility.
+
 ## Initial chapter flow
 
-This is a planning outline, not locked scene content:
-
-1. **Arrival / opening:** Establish the protagonist's immediate situation and the facility's atmosphere. Exact opening is undecided.
-2. **Orientation:** Introduce basic movement, looking, and interaction naturally.
-3. **Facility exploration:** Guide the player through the first important areas and introduce environmental clues.
-4. **Photograph discoveries:** Place several unsettling images. Their details and exact locations are to be designed without explaining their full meaning.
-5. **Incident escalation:** The facility's situation changes and the player must respond. The precise incident and set pieces are undecided.
-6. **Chapter climax:** Build to a memorable closing sequence that propels the player into Chapter 2. Exact event is undecided.
+1. **Prologue:** Grocery trip, midnight drive, collision, and cut to black.
+2. **Recovery:** Wake in the facility's medical/recovery area.
+3. **Orientation:** Introduce basic movement, looking, and interaction naturally.
+4. **Facility exploration:** Guide the player through the first important areas and introduce environmental clues.
+5. **Photograph discoveries:** Place several unsettling images without explaining their full meaning.
+6. **Incident escalation and chapter climax:** The facility's situation changes and the player must respond. Exact later set pieces remain undecided.
 
 ## To design before implementation
 
