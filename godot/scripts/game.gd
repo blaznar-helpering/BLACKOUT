@@ -98,6 +98,7 @@ func _ready() -> void:
 		torch_light.visible = true
 		torch_light.spot_range = 40.0
 		torch_light.spot_angle = 38.0
+		torch_light.light_energy = 3.0
 		if is_instance_valid(camera):
 			camera.far = maxf(camera.far, 200.0)
 	else:

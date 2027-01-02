@@ -39,10 +39,10 @@ func _build_environment() -> void:
 	environment.background_color = Color(0.004, 0.005, 0.008)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.4, 0.43, 0.5)
-	environment.ambient_light_energy = (0.75 if chapter == 3 else 0.95) * brightness
+	environment.ambient_light_energy = (1.5 if chapter == 3 else 1.7) * brightness
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.03, 0.04, 0.055)
-	environment.fog_density = 0.018 if chapter == 3 else 0.007
+	environment.fog_density = 0.012 if chapter == 3 else 0.005
 	environment.glow_enabled = SaveManager.get_graphics_preset() == "Ultra"
 	var world := WorldEnvironment.new()
 	world.environment = environment
@@ -277,7 +277,7 @@ func _build_tunnels() -> void:
 		var width: float = samples[k][1]
 		var spot := point(k) + _side(k) * (width - 0.7) * (1.0 if k % 2 == 0 else -1.0)
 		_solid(Vector3(0.18, 2.6, 0.18), spot + Vector3(0, 1.3, 0), game._material(Color(0.22, 0.15, 0.08), 0.0, 0.9, Color.BLACK, "bark"))
-		_lamp(spot + Vector3(0, 2.8, 0), 16.0, 1.3)
+		_lamp(spot + Vector3(0, 2.8, 0), 20.0, 2.4)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for k in range(4, count - 6, 3):
@@ -414,11 +414,11 @@ func _build_cave() -> void:
 		var angle := TAU * i / 8.0 + 0.2
 		var spot := Vector3(sin(angle) * 40.0, 0, cos(angle) * 40.0)
 		_solid(Vector3(0.25, 5.0, 0.25), spot + Vector3(0, 2.5, 0), game._material(Color(0.2, 0.22, 0.24), 0.4, 0.5))
-		_lamp(spot + Vector3(0, 5.3, 0), 30.0, 2.0)
+		_lamp(spot + Vector3(0, 5.3, 0), 38.0, 3.0)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-55, 25, 0)
 	fill.light_color = Color(0.55, 0.65, 0.85)
-	fill.light_energy = 0.45
+	fill.light_energy = 0.9
 	add_child(fill)
 	_photo(Vector3(-5.0, 1.4, 55.0), 0.0, "A DRAWING TAPED TO A CRATE: LURE IT UNDER THE HANGING ROCKS, THEN BLOW THE CHARGES.")
 	_solid(Vector3(1.4, 1.1, 1.0), Vector3(-5.0, 0.55, 54.4), game._material(Color(0.25, 0.17, 0.09), 0.0, 0.9, Color.BLACK, "bark"))

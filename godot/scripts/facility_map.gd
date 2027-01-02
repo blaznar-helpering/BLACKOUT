@@ -154,7 +154,7 @@ func _build_side_wings() -> void:
 		var room_light := OmniLight3D.new()
 		room_light.position = Vector3(float(room[0]), 3.9, float(room[1]))
 		room_light.light_color = Color(0.75, 0.72, 0.65)
-		room_light.light_energy = 0.7 * brightness
+		room_light.light_energy = 1.15 * brightness
 		room_light.omni_range = 12.0
 		add_child(room_light)
 
