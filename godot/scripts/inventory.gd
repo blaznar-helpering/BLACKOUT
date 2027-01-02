@@ -11,6 +11,7 @@ var detail: VBoxContainer
 var armor_row: HBoxContainer
 var armor_label: Label
 var hotbar: HBoxContainer
+var crosshair: Label
 var slots: Array = ["", "", "", "", ""]
 var selected := 0
 var tab := 0
@@ -24,6 +25,18 @@ func setup(owner_game: Node3D) -> void:
 		slots = saved.duplicate()
 	_build_hotbar()
 	_build_window()
+	# Something to aim with while a bow or the energy blade is in hand.
+	crosshair = Label.new()
+	crosshair.text = "+"
+	crosshair.add_theme_font_size_override("font_size", 34)
+	crosshair.add_theme_constant_override("outline_size", 6)
+	crosshair.add_theme_color_override("font_outline_color", Color.BLACK)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(crosshair)
+	move_child(crosshair, 0)
 	select(0)
 
 func flags() -> Dictionary:
@@ -115,6 +128,8 @@ func select(index: int) -> void:
 		var button: Button = hotbar.get_child(i)
 		button.set_pressed_no_signal(i == selected)
 		_fill(button, slots[i])
+	if crosshair != null:
+		crosshair.visible = ITEMS.BOWS.has(held()) or held() == "cyan_blade"
 	if is_instance_valid(game.body_model):
 		game.body_model.hold(held())
 
