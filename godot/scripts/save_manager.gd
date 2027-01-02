@@ -5,6 +5,7 @@ const SETTINGS_PATH := "user://blackout_settings.cfg"
 const SAVE_VERSION := 2
 
 var current_save: Dictionary = {}
+var deleted := false
 
 func _default_save() -> Dictionary:
 	return {
@@ -30,8 +31,16 @@ func has_save() -> bool:
 	return version >= 1 and version <= SAVE_VERSION
 
 func new_game() -> void:
+	deleted = false
 	current_save = _default_save()
 	save_game()
+
+# Hardcore death: the file goes, and nothing may write it back.
+func delete_save() -> void:
+	current_save = {}
+	deleted = true
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH)
 
 func load_game() -> Dictionary:
 	var config := ConfigFile.new()
@@ -47,7 +56,7 @@ func load_game() -> Dictionary:
 	return current_save.duplicate(true)
 
 func save_game() -> void:
-	if current_save.is_empty():
+	if current_save.is_empty() or deleted:
 		return
 	current_save["version"] = SAVE_VERSION
 	current_save["last_saved_unix"] = int(Time.get_unix_time_from_system())
@@ -59,6 +68,8 @@ func save_game() -> void:
 		push_warning("BLACKOUT save failed: %s" % error_string(error))
 
 func save_player_position(position: Vector3) -> void:
+	if deleted:
+		return
 	if current_save.is_empty():
 		load_game()
 	if current_save.is_empty():
@@ -69,6 +80,8 @@ func save_player_position(position: Vector3) -> void:
 	save_game()
 
 func set_checkpoint(chapter: int, chapter_name: String, checkpoint_name: String, position: Vector3) -> void:
+	if deleted:
+		return
 	if current_save.is_empty():
 		load_game()
 	if current_save.is_empty():
@@ -82,6 +95,8 @@ func set_checkpoint(chapter: int, chapter_name: String, checkpoint_name: String,
 	save_game()
 
 func set_world_flag(flag_name: String, value: Variant = true) -> void:
+	if deleted:
+		return
 	if current_save.is_empty():
 		load_game()
 	if current_save.is_empty():
@@ -92,6 +107,8 @@ func set_world_flag(flag_name: String, value: Variant = true) -> void:
 	save_game()
 
 func set_inventory_item(item_id: String, quantity: int) -> void:
+	if deleted:
+		return
 	if current_save.is_empty():
 		load_game()
 	if current_save.is_empty():
@@ -105,6 +122,8 @@ func set_inventory_item(item_id: String, quantity: int) -> void:
 	save_game()
 
 func set_objective_state(objective_id: String, completed: bool) -> void:
+	if deleted:
+		return
 	if current_save.is_empty():
 		load_game()
 	if current_save.is_empty():
@@ -115,6 +134,8 @@ func set_objective_state(objective_id: String, completed: bool) -> void:
 	save_game()
 
 func add_play_time(seconds: float) -> void:
+	if deleted:
+		return
 	if current_save.is_empty():
 		load_game()
 	if current_save.is_empty():

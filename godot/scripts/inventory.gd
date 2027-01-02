@@ -11,6 +11,7 @@ var detail: VBoxContainer
 var armor_row: HBoxContainer
 var armor_label: Label
 var hotbar: HBoxContainer
+var crosshair: Label
 var slots: Array = ["", "", "", "", ""]
 var selected := 0
 var tab := 0
@@ -24,6 +25,18 @@ func setup(owner_game: Node3D) -> void:
 		slots = saved.duplicate()
 	_build_hotbar()
 	_build_window()
+	# Something to aim with while a bow or the energy blade is in hand.
+	crosshair = Label.new()
+	crosshair.text = "+"
+	crosshair.add_theme_font_size_override("font_size", 34)
+	crosshair.add_theme_constant_override("outline_size", 6)
+	crosshair.add_theme_color_override("font_outline_color", Color.BLACK)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(crosshair)
+	move_child(crosshair, 0)
 	select(0)
 
 func flags() -> Dictionary:
@@ -46,7 +59,7 @@ func armor() -> float:
 	var total := 0.0
 	for id in worn():
 		total += float(ITEMS.ARMOR.get(id, 0.0))
-	return total
+	return minf(total, 0.8)
 
 func held() -> String:
 	var id: String = slots[selected]
@@ -115,6 +128,8 @@ func select(index: int) -> void:
 		var button: Button = hotbar.get_child(i)
 		button.set_pressed_no_signal(i == selected)
 		_fill(button, slots[i])
+	if crosshair != null:
+		crosshair.visible = ITEMS.BOWS.has(held()) or held() == "cyan_blade"
 	if is_instance_valid(game.body_model):
 		game.body_model.hold(held())
 
@@ -287,7 +302,7 @@ func _show_detail(crafting: bool) -> void:
 		for part in ITEMS.RECIPES[id]:
 			var need: int = ITEMS.RECIPES[id][part]
 			_label("%s  %d / %d" % [ITEMS.title(part), count(part), need], 18, Color(0.55, 0.85, 0.6) if count(part) >= need else Color(0.9, 0.45, 0.4))
-		var unique: bool = ITEMS.category(id) != "food" and count(id) > 0
+		var unique: bool = ITEMS.category(id) in ["tool", "gear"] and count(id) > 0
 		_action("ALREADY OWNED" if unique else "CRAFT", _craft.bind(id), _affordable(id) and not unique)
 		return
 	_label("You have %d" % count(id), 15)
@@ -312,7 +327,13 @@ func _craft(id: String) -> void:
 		return
 	for part in ITEMS.RECIPES[id]:
 		SaveManager.set_inventory_item(part, count(part) - int(ITEMS.RECIPES[id][part]))
-	add(id, 1)
+	# An upgraded bow takes the old one's place on the hotbar.
+	for part in ITEMS.RECIPES[id]:
+		if ITEMS.category(part) == "tool" and slots.has(part):
+			slots[slots.find(part)] = id
+			SaveManager.set_world_flag("hotbar", slots.duplicate())
+	add(id, int(ITEMS.OUTPUT.get(id, 1)))
+	select(selected)
 	game.body_model.play("craft")
 	game._set_status_message("CRAFTED %s" % ITEMS.title(id).to_upper())
 	if ITEMS.ARMOR.has(id):
@@ -323,6 +344,9 @@ func _wear(id: String) -> void:
 	if list.has(id):
 		list.erase(id)
 	else:
+		if ITEMS.BODY_ARMOR.has(id):
+			for other in ITEMS.BODY_ARMOR:
+				list.erase(other)
 		list.append(id)
 	SaveManager.set_world_flag("worn", list)
 	game.body_model.dress(list)

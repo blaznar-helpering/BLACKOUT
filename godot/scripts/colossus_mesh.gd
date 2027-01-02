@@ -180,12 +180,16 @@ static func blade() -> ArrayMesh:
 	return builder.commit()
 
 # Crusts a length of limb with blades leaning towards the far end.
-static func crystals(length: float, radius: float, count: int, seed_value: int) -> MultiMeshInstance3D:
+static func crystals(length: float, radius: float, count: int, seed_value: int, red := false) -> MultiMeshInstance3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var mesh := blade()
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/cyanite.gdshader")
+	if red:
+		material.set_shader_parameter("dark_tone", Vector3(0.2, 0.004, 0.015))
+		material.set_shader_parameter("light_tone", Vector3(0.9, 0.03, 0.08))
+		material.set_shader_parameter("shine", Vector3(0.9, 0.35, 0.3))
 	mesh.surface_set_material(0, material)
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D

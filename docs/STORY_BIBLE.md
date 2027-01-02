@@ -31,10 +31,12 @@ This document is the continuity reference for the main BLACKOUT game and its seq
 ### The Colossus
 - First major boss, encountered in **Chapter 4**.
 - Enormous, with no legs and five pairs of arms.
+- The first pair of arms carries crimson **orishanite**, which heals the Colossus and must be broken (added 2027-01-02, creator's idea).
 - The second pair of arms is covered in cyanite.
 - The final pair are Goliath arms.
 - It uses its Goliath arms to support itself and move.
 - Its lair is a massive mountain cave.
+- Bows are needed against it. Defeating it yields cyanite and orishanite for armor and weapons.
 
 ### Hydra-inspired creature
 - Another major monster concept.

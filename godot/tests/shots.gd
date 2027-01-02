@@ -116,6 +116,11 @@ func _run() -> void:
 			boss.position = Vector3(0, 0, -30)
 			boss.rotation.y = 0.0
 			await _shot(game, "21_front", Vector3(0, 0.1, 2), 0.0, 0.38)
+			game.backpack.add("bow", 1)
+			game.backpack.add("arrow", 30)
+			game.backpack.assign("bow", 0)
+			game.backpack.select(0)
+			await _shot(game, "21b_bow", Vector3(0, 0.1, 4), 0.25, 0.4)
 			await _shot(game, "22_close", Vector3(-7, 0.1, -17), -0.5, 0.75)
 			await _shot(game, "23_side", Vector3(27, 0.1, -28), PI * 0.5, 0.38)
 			await _shot(game, "24_back", Vector3(3, 0.1, -55), PI, 0.5)
@@ -131,6 +136,8 @@ func _run() -> void:
 			await _shot(game, "25_hand_down", Vector3(5, 0.1, -9), 0.0, 0.1)
 			game.backpack.add("pickaxe", 1)
 			for i in range(2):
+				boss._wound_red(i, 9, boss.global_position + Vector3(0, 16, 0))
+			for i in range(2):
 				boss.position = boss.drops[i]["under"]
 				boss.detonate(boss.drops[i])
 				await _wait(2.5)
@@ -143,4 +150,24 @@ func _run() -> void:
 			boss.detonate(boss.drops[2])
 			await _wait(5.0)
 			await _shot(game, "28_dead", boss.position + Vector3(0, 0.1, 27), 0.0, 0.15)
+			await _shot(game, "29_spoils", boss.position + Vector3(0, 0.1, 30), 0.0, -0.05)
+			for id in ["cyan_blade", "red_mail"]:
+				game.backpack.add(id, 1)
+			game.backpack.assign("cyan_blade", 0)
+			game.backpack.select(0)
+			game._use_focused_object()
+			await _wait(0.15)
+			root.get_texture().get_image().save_png("res://../shots/30_blast.png")
+			game._toggle_inventory()
+			game.backpack.tab = 5
+			game.backpack.focus = "cyan_blade"
+			game.backpack.refresh()
+			await _wait(1.0)
+			root.get_texture().get_image().save_png("res://../shots/31_craft.png")
+			game._toggle_inventory()
+			change_scene_to_file("res://scenes/main_menu.tscn")
+			await _wait(2.0)
+			current_scene._start_new_game()
+			await _wait(1.0)
+			root.get_texture().get_image().save_png("res://../shots/32_modes.png")
 	quit()
