@@ -22,6 +22,7 @@ var survival_dead := false
 var health := 100.0
 var health_label: Label
 var wood_sound: AudioStreamPlayer
+var next_shot := 0.0
 var survival_label: Label
 var building_panel: PanelContainer
 var placed_structures: Array = []
@@ -33,6 +34,8 @@ const TEXTURES := preload("res://scripts/textures.gd")
 const DECOR := preload("res://scripts/decor.gd")
 const UI := preload("res://scripts/ui.gd")
 const SOUND := preload("res://scripts/sound.gd")
+const DIFFICULTY := preload("res://scripts/difficulty.gd")
+const ARROW := preload("res://scripts/arrow.gd")
 var sky_material: ShaderMaterial
 var survival: Node3D
 var body_model: Node3D
@@ -174,10 +177,13 @@ func _process(delta: float) -> void:
 			survival_elapsed += delta
 			if survival_elapsed >= 10.0:
 				survival_elapsed = 0.0
-				hunger = maxf(0.0, hunger - 0.25)
-				hydration = maxf(0.0, hydration - 0.4)
+				hunger = maxf(0.0, hunger - 0.25 * DIFFICULTY.value("drain"))
+				hydration = maxf(0.0, hydration - 0.4 * DIFFICULTY.value("drain"))
 				_update_survival()
 		SaveManager.add_play_time(delta)
+		next_shot = maxf(0.0, next_shot - delta)
+		if health < 100.0 and health > 0.0 and is_instance_valid(backpack) and backpack.worn().has("red_mail"):
+			_set_health(health + delta)
 		autosave_elapsed += delta
 		if autosave_elapsed >= 20.0:
 			autosave_elapsed = 0.0
@@ -499,11 +505,20 @@ func _use_focused_object() -> void:
 	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * 6.0)
 	query.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
+	var target: Node = null if hit.is_empty() else hit.get("collider") as Node
+	var useful := target != null and (target.is_in_group("tree") or target.is_in_group("resource_node") or target.is_in_group("survival_use") or target.is_in_group("action") or target.is_in_group("log") or target.is_in_group("interactable"))
+	var held: String = backpack.held()
+	# With a bow or an ore blade, USE attacks unless there is something here to use.
+	if not useful and ITEMS.BOWS.has(held):
+		_shoot(held)
+		return
+	if held == "cyan_blade" and not (useful and target.is_in_group("action")) and next_shot <= 0.0:
+		next_shot = 0.9
+		ARROW.fire(self, 3, Color(0.25, 0.7, 1.0), true)
+		wood_sound_play(0.55)
+	if target == null:
 		body_model.use_animation(true)
 		return
-	var target := hit.get("collider") as Node
-	var useful := target.is_in_group("tree") or target.is_in_group("resource_node") or target.is_in_group("survival_use") or target.is_in_group("action") or target.is_in_group("log") or target.is_in_group("interactable")
 	body_model.use_animation(not useful)
 	if target != null and target.is_in_group("tree"):
 		_punch_tree(hit["position"])
@@ -523,7 +538,27 @@ func _use_focused_object() -> void:
 	else:
 		pass
 
-const PUNCH_COST := 0.2 # Percent of health lost per bare-handed (or non-axe) hit on wood.
+func _shoot(bow: String) -> void:
+	if next_shot > 0.0:
+		return
+	if backpack.count("arrow") <= 0:
+		_set_status_message("OUT OF ARROWS. CRAFT MORE OR FIND A QUIVER")
+		return
+	next_shot = 0.6
+	backpack.add("arrow", -1)
+	var stats: Array = ITEMS.BOWS[bow]
+	body_model.play("draw")
+	ARROW.fire(self, int(stats[0]), stats[1], false, float(stats[2]))
+	wood_sound_play(1.9)
+
+func wood_sound_play(pitch: float) -> void:
+	if wood_sound == null:
+		wood_sound = AudioStreamPlayer.new()
+		wood_sound.stream = SOUND.knock()
+		add_child(wood_sound)
+	wood_sound.pitch_scale = pitch
+	wood_sound.play()
+
 
 # Any tree gives timber. Bare hands pay for it in skin; the hatchet does not.
 func _punch_tree(at: Vector3) -> void:
@@ -531,7 +566,8 @@ func _punch_tree(at: Vector3) -> void:
 		_set_status_message("GET CLOSER TO THE TREE")
 		return
 	var axe: bool = backpack.held() == "hatchet"
-	var amount := 3 if axe else 1
+	var amount := (3 if axe else 1) * int(DIFFICULTY.value("gather"))
+	var cost: float = DIFFICULTY.value("punch")
 	survival.give("timber", amount)
 	_chips(at)
 	wood_sound.pitch_scale = randf_range(0.85, 1.15)
@@ -540,8 +576,8 @@ func _punch_tree(at: Vector3) -> void:
 	if axe:
 		_set_status_message("CHOP!  +%d TIMBER  (%d)" % [amount, total])
 	else:
-		_set_health(health - PUNCH_COST)
-		_set_status_message("+1 TIMBER  (%d)   YOUR KNUCKLES HURT  -%.1f%%" % [total, PUNCH_COST])
+		_set_health(health - cost)
+		_set_status_message("+%d TIMBER  (%d)   YOUR KNUCKLES HURT  -%.1f%%" % [amount, total, cost])
 		if health <= 0.0:
 			death_reason = "Punched one tree too many"
 			_survival_death()
@@ -967,7 +1003,7 @@ func _build_loot(chapter: int) -> void:
 		3:
 			list = [[Vector3(2.0, 0, -12.0), {"bandage": 2, "cloth": 2}], [Vector3(-13.0, 9.0, -150.0), {"scrap": 3, "hide": 2}], [Vector3(8.0, 19.0, -272.0), {"bandage": 2, "scrap": 2}]]
 		4:
-			list = [[Vector3(4.0, 0, 51.0), {"bandage": 3, "pickaxe": 1}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
+			list = [[Vector3(4.0, 0, 51.0), {"bandage": 3, "pickaxe": 1, "bow": 1, "arrow": 20}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
 	for i in range(list.size()):
 		var key := "loot_%d_%d" % [chapter, i]
@@ -1361,8 +1397,17 @@ func _survival_death() -> void:
 	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(reason)
 	var retry := Button.new()
-	retry.text = "Retry chapter"
-	retry.pressed.connect(_retry_survival)
+	if DIFFICULTY.mode() == "hardcore":
+		SaveManager.delete_save()
+		title.text = "YOU DIED"
+		reason.text += "\nHardcore: one life. Your save is gone."
+		retry.text = "Main menu"
+		retry.pressed.connect(func() -> void:
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	else:
+		retry.text = "Retry chapter"
+		retry.pressed.connect(_retry_survival)
 	stack.add_child(retry)
 
 func _retry_survival() -> void:
@@ -1383,7 +1428,7 @@ func _damage(amount: float, reason_text: String) -> void:
 			var soak: float = backpack.armor()
 			if reason_text == "Fall damage" and backpack.worn().has("boots"):
 				soak += 0.3
-			amount *= 1.0 - soak
+			amount *= (1.0 - soak) * DIFFICULTY.value("damage")
 		if is_instance_valid(body_model):
 			body_model.play("hurt")
 	health = maxf(0.0, health - amount)

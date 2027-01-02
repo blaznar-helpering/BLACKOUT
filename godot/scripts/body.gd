@@ -29,7 +29,7 @@ var left_punch := false
 var clock := 0.0
 var land := 0.0
 
-const CLIPS := {"swing": 0.55, "mine": 0.7, "jab": 0.42, "slash": 0.4, "punch": 0.38, "grab": 0.6, "eat": 1.1, "craft": 1.2, "heal": 1.3, "hurt": 0.4, "equip": 0.35, "cast": 0.8, "check": 2.2}
+const CLIPS := {"swing": 0.55, "mine": 0.7, "jab": 0.42, "slash": 0.4, "punch": 0.38, "grab": 0.6, "eat": 1.1, "craft": 1.2, "heal": 1.3, "hurt": 0.4, "equip": 0.35, "cast": 0.8, "check": 2.2, "draw": 0.55}
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -171,6 +171,10 @@ func use_animation(empty_target: bool) -> void:
 			play("slash")
 		"fishing_rod":
 			play("cast")
+		"bow", "longbow", "cyan_bow", "red_bow":
+			play("draw")
+		"cyan_blade", "red_blade":
+			play("slash")
 		_:
 			if empty_target:
 				left_punch = not left_punch
@@ -213,6 +217,29 @@ func hold(id: String) -> void:
 			tool.rotation.x = -1.25
 			_rod(tool, 0.014, 1.2, Vector3(0, 0.25, 0), wood)
 			_tube_cone(tool, 0.035, 0.17, Vector3(0, 0.93, 0), steel)
+		"bow", "longbow", "cyan_bow", "red_bow":
+			tool.rotation.x = 0.0
+			var limb := wood
+			if id == "cyan_bow" or id == "red_bow":
+				var tint := Color(0.1, 0.45, 0.95) if id == "cyan_bow" else Color(0.85, 0.05, 0.1)
+				limb = _mat(tint, 0.25)
+				limb.emission_enabled = true
+				limb.emission = tint * 0.6
+			var reach := 0.2 if id == "bow" else 0.27
+			_rod(tool, 0.016, 0.16, Vector3(0, 0.02, 0), limb)
+			for side in [-1.0, 1.0]:
+				var arc := _rod(tool, 0.012, reach, Vector3(0, 0.02 + side * (0.07 + reach * 0.47), 0.03), limb)
+				arc.rotation.x = side * 0.3
+			_rod(tool, 0.002, reach * 2.0 + 0.1, Vector3(0, 0.02, 0.09), steel)
+		"cyan_blade", "red_blade":
+			var tint := Color(0.1, 0.45, 0.95) if id == "cyan_blade" else Color(0.85, 0.05, 0.1)
+			var edge := _mat(tint, 0.15)
+			edge.emission_enabled = true
+			edge.emission = tint * 0.8
+			_rod(tool, 0.018, 0.16, Vector3(0, 0.0, 0), wood)
+			_box(tool, Vector3(0.14, 0.022, 0.04), Vector3(0, 0.09, 0), steel)
+			_box(tool, Vector3(0.012, 0.46, 0.07), Vector3(0, 0.33, 0), edge)
+			_tube_cone(tool, 0.035, 0.11, Vector3(0, 0.61, 0), edge)
 		"fishing_rod":
 			tool.rotation.x = -0.9
 			_rod(tool, 0.01, 1.3, Vector3(0, 0.55, 0), wood)
@@ -248,6 +275,12 @@ func dress(list: Array) -> void:
 		armor_parts.append(_box(self, Vector3(0.36, 0.34, 0.07), Vector3(0, 1.09, 0.17), leather))
 		for i in range(3):
 			armor_parts.append(_box(self, Vector3(0.3, 0.07, 0.03), Vector3(0, 0.99 + i * 0.1, 0.125), plate))
+	for pair in [["cyan_plate", Color(0.1, 0.4, 0.85)], ["red_mail", Color(0.7, 0.05, 0.08)]]:
+		if list.has(pair[0]):
+			var ore := _mat(pair[1], 0.25)
+			armor_parts.append(_box(self, Vector3(0.38, 0.36, 0.08), Vector3(0, 1.09, 0.17), ore))
+			for i in range(3):
+				armor_parts.append(_box(self, Vector3(0.1, 0.09, 0.04), Vector3((i - 1) * 0.12, 1.16, 0.12), ore))
 	if list.has("gauntlets"):
 		for arm in arms:
 			var guard := _rod(arm, 0.062, 0.17, Vector3(0, 0, 0.15), leather)
@@ -406,6 +439,13 @@ func _physics_process(delta: float) -> void:
 				pos[i] += Vector3(-side * 0.1, 0.13, 0.05) * flinch
 				rot[i].x += 0.7 * flinch
 				grip[i] = 0.05
+		"draw":
+			var up := _pulse(t, 0.0, 1.0)
+			var loose := smoothstep(0.55, 0.65, t)
+			pos[1] = pos[1].lerp(Vector3(0.1, -0.2, -0.55), up)
+			rot[1].z += 0.35 * up
+			pos[0] = pos[0].lerp(Vector3(0.1, -0.22, -0.36 + loose * 0.1), up)
+			grip[0] = lerpf(grip[0], 1.0 - loose, up)
 		"equip":
 			pos[1].y -= (1.0 - t) * 0.28
 			rot[1].x -= (1.0 - t) * 0.9

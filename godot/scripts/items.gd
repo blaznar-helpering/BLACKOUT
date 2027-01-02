@@ -8,6 +8,17 @@ const DATA := {
 	"spear": ["Spear", "tool", "Spear fish straight out of the water."],
 	"hammer": ["Hammer", "tool", "Building costs 1 less timber."],
 	"fishing_rod": ["Fishing rod", "tool", "Fish at a pond or the lake."],
+	"bow": ["Hunting bow", "tool", "Hold it and press USE to shoot. Needs arrows."],
+	"longbow": ["Longbow", "tool", "Double damage."],
+	"cyan_bow": ["Cyanite bow", "tool", "Triple damage. Arrows burn blue."],
+	"red_bow": ["Orishanite bow", "tool", "Double damage. Every hit heals you."],
+	"cyan_blade": ["Cyanite blade", "tool", "Each swing throws a blast of energy."],
+	"red_blade": ["Orishanite cleaver", "tool", "Heavy hits that give you health back."],
+	"cyan_plate": ["Cyanite plate", "gear", "Blocks 40% of damage."],
+	"red_mail": ["Orishanite mail", "gear", "Blocks 28% and slowly heals you."],
+	"arrow": ["Arrows", "material", "Ammunition for any bow."],
+	"cyanite": ["Cyanite ore", "material", "From the Colossus. Cold and blue."],
+	"orishanite": ["Orishanite ore", "material", "From the Colossus. Warm and crimson."],
 	"helmet": ["Scrap helmet", "gear", "Blocks 12% of damage."],
 	"vest": ["Plated vest", "gear", "Blocks 22% of damage."],
 	"gauntlets": ["Gauntlets", "gear", "Blocks 8% of damage."],
@@ -40,8 +51,20 @@ const RECIPES := {
 	"vest": {"hide": 3, "scrap": 3},
 	"gauntlets": {"hide": 2, "scrap": 1},
 	"boots": {"hide": 2, "cloth": 1},
+	"arrow": {"timber": 1, "stone": 1},
+	"bow": {"timber": 4, "cloth": 1},
+	"longbow": {"bow": 1, "timber": 6, "scrap": 3},
+	"cyan_bow": {"longbow": 1, "cyanite": 5},
+	"red_bow": {"longbow": 1, "orishanite": 5},
+	"cyan_blade": {"cyanite": 6, "scrap": 2},
+	"red_blade": {"orishanite": 6, "scrap": 2},
+	"cyan_plate": {"cyanite": 6, "scrap": 2},
+	"red_mail": {"orishanite": 6, "hide": 1},
 }
-const ARMOR := {"helmet": 0.12, "vest": 0.22, "gauntlets": 0.08, "boots": 0.08}
+const OUTPUT := {"arrow": 5}
+const BODY_ARMOR := ["vest", "cyan_plate", "red_mail"] # Only one of these at a time.
+const BOWS := {"bow": [1, Color.BLACK, 0.0], "longbow": [2, Color.BLACK, 0.0], "cyan_bow": [3, Color(0.2, 0.6, 1.0), 0.0], "red_bow": [2, Color(1.0, 0.1, 0.12), 6.0]}
+const ARMOR := {"helmet": 0.12, "vest": 0.22, "gauntlets": 0.08, "boots": 0.08, "cyan_plate": 0.4, "red_mail": 0.28}
 
 static func title(id: String) -> String:
 	return str(DATA[id][0]) if DATA.has(id) else id.capitalize()
@@ -78,7 +101,32 @@ class Icon extends Control:
 		var steel := Color(0.68, 0.73, 0.76)
 		var dark := Color(0.34, 0.38, 0.42)
 		var leather := Color(0.5, 0.33, 0.22)
+		var blue := Color(0.15, 0.5, 0.95)
+		var red := Color(0.85, 0.07, 0.12)
 		match id:
+			"bow", "longbow", "cyan_bow", "red_bow":
+				var limb: Color = {"bow": wood, "longbow": wood.darkened(0.35), "cyan_bow": blue, "red_bow": red}[id]
+				var tall := 8.0 if id == "bow" else 2.0
+				_poly([Vector2(30, tall), Vector2(66, 30), Vector2(70, 50), Vector2(66, 70), Vector2(30, 100 - tall), Vector2(56, 68), Vector2(58, 50), Vector2(56, 32)], limb)
+				_line(Vector2(30, tall), Vector2(30, 100 - tall), steel, 2)
+			"cyan_blade", "red_blade":
+				_line(Vector2(16, 86), Vector2(36, 66), leather, 11)
+				_line(Vector2(24, 52), Vector2(50, 78), dark, 7)
+				_poly([Vector2(34, 60), Vector2(82, 8), Vector2(92, 10), Vector2(90, 22), Vector2(42, 68)], blue if id == "cyan_blade" else red)
+			"cyan_plate", "red_mail":
+				var plate := blue if id == "cyan_plate" else red
+				_poly([Vector2(22, 14), Vector2(40, 14), Vector2(50, 28), Vector2(60, 14), Vector2(78, 14), Vector2(92, 40), Vector2(74, 46), Vector2(72, 90), Vector2(28, 90), Vector2(26, 46), Vector2(8, 40)], plate.darkened(0.35))
+				_poly([Vector2(34, 38), Vector2(50, 30), Vector2(66, 38), Vector2(62, 74), Vector2(50, 82), Vector2(38, 74)], plate)
+			"arrow":
+				for i in range(3):
+					var x := 24.0 + i * 24.0
+					_line(Vector2(x, 86), Vector2(x + 6, 18), wood, 4)
+					_poly([Vector2(x + 1, 22), Vector2(x + 7, 4), Vector2(x + 13, 22)], steel)
+			"cyanite", "orishanite":
+				var ore := blue if id == "cyanite" else red
+				_poly([Vector2(30, 88), Vector2(16, 44), Vector2(28, 22), Vector2(44, 52)], ore.darkened(0.2))
+				_poly([Vector2(36, 90), Vector2(40, 30), Vector2(54, 8), Vector2(68, 34), Vector2(64, 90)], ore)
+				_poly([Vector2(60, 86), Vector2(70, 48), Vector2(86, 40), Vector2(84, 74)], ore.lightened(0.2))
 			"hatchet":
 				_line(Vector2(25, 85), Vector2(68, 22), wood, 9)
 				_poly([Vector2(55, 15), Vector2(86, 12), Vector2(90, 45), Vector2(68, 35)], steel)

@@ -1,14 +1,16 @@
 extends Node3D
-# THE COLOSSUS (Story Bible): enormous, no legs, five pairs of arms, the second pair
-# covered in cyanite, and a final Goliath pair that holds it up and moves it.
+# THE COLOSSUS (Story Bible): enormous, no legs, five pairs of arms, the first pair
+# crusted in crimson orishanite that heals it, the second in cyanite, and a final Goliath pair that holds it up and moves it.
+# First: shoot out the orishanite, or every wound closes again.
 # Phase 1: drop hanging rocks; it catches them on the cyanite, which breaks.
 # Phase 2: its Goliath hands stay down after a slam; strike them until both give out.
 # Phase 3: lure the crippled giant under the last rock.
 
 const FORM := preload("res://scripts/colossus_mesh.gd")
 const AUDIO := preload("res://scripts/colossus_audio.gd")
+const DIFFICULTY := preload("res://scripts/difficulty.gd")
 const STOP := 11.0
-const TOOLS := ["pickaxe", "hatchet", "spear", "hammer", "knife"]
+const TOOLS := ["pickaxe", "hatchet", "spear", "hammer", "knife", "cyan_blade", "red_blade"]
 const HAND_HEALTH := 3
 const SHOULDER_Y := [16.0, 14.3, 11.9, 10.0]
 
@@ -18,6 +20,7 @@ var state := "dormant" # dormant, waking, fight, stagger, dead
 var state_time := 0.0
 var phase := 1
 var cyanite := 2
+var red_health := [3, 3]
 var hand_health := [HAND_HEALTH, HAND_HEALTH]
 var clock := 0.0
 var body: Node3D
@@ -65,19 +68,19 @@ func setup(owner_game: Node3D, owner_level: Node3D) -> void:
 	for pair in range(4):
 		for i in range(2):
 			var side := -1.0 if i == 0 else 1.0
-			var crusted := pair == 1
+			var crust := 2 if pair == 0 else (1 if pair == 1 else 0)
 			var length: float = [6.2, 7.0, 5.4, 4.6][pair]
 			var radius: float = [0.72, 0.9, 0.62, 0.52][pair]
 			var shoulder := Vector3(side * [3.9, 4.3, 3.2, 2.5][pair], SHOULDER_Y[pair], [0.0, 0.5, 0.5, 0.3][pair])
 			var pole: Vector3 = [Vector3(side, 0.5, -0.8), Vector3(side, -0.3, -0.5), Vector3(side, -0.5, -0.7), Vector3(side, -0.6, -0.4)][pair]
-			var arm := _arm(shoulder, length, length, radius, pole, flesh, crusted, pair * 2 + i)
+			var arm := _arm(shoulder, length, length, radius, pole, flesh, crust, pair * 2 + i)
 			arm["side"] = side
 			arm["rest"] = Vector3(side * [10.5, 11.0, 9.0, 5.8][pair], [20.5, 12.0, 8.0, 4.8][pair], [3.0, 4.5, 5.0, 4.5][pair])
 			arm["folded"] = Vector3(-side * 1.2, SHOULDER_Y[pair] - 1.5, [3.6, 4.2, 3.8, 3.0][pair])
 			arms.append(arm)
 	for i in range(2):
 		var side := -1.0 if i == 0 else 1.0
-		var arm := _arm(Vector3(side * 4.3, 13.4, -1.2), 10.0, 11.0, 1.7, Vector3(side, 0.55, -0.6), dark, false, 20 + i)
+		var arm := _arm(Vector3(side * 4.3, 13.4, -1.2), 10.0, 11.0, 1.7, Vector3(side, 0.55, -0.6), dark, 0, 20 + i)
 		arm["side"] = side
 		arm["foot"] = to_global(Vector3(side * 9.0, 1.0, 4.0))
 		arm["from"] = arm["foot"]
@@ -211,22 +214,23 @@ func _curl(hand: Node3D, amount: float) -> void:
 		var joint: Node3D = joints[i]
 		joint.rotation.x = amount * (0.35 if i % 3 == 0 else 0.6)
 
-func _arm(shoulder: Vector3, upper: float, lower: float, radius: float, pole: Vector3, material: Material, crusted: bool, seed_value: int) -> Dictionary:
+func _arm(shoulder: Vector3, upper: float, lower: float, radius: float, pole: Vector3, material: Material, crust: int, seed_value: int) -> Dictionary:
 	var a := FORM.instance(body, FORM.limb(upper, radius * 1.05, radius * 0.7, 0.32, seed_value * 7 + 1), material)
 	var b := FORM.instance(body, FORM.limb(lower, radius * 0.8, radius * 0.55, 0.42, seed_value * 7 + 2), material)
 	var hand := _hand(radius, material, signf(shoulder.x), seed_value * 11)
 	var arm := {"shoulder": shoulder, "upper": upper, "lower": lower, "pole": pole, "a": a, "b": b, "hand": hand, "end": shoulder + pole, "crust": []}
-	if crusted:
+	if crust > 0:
+		var red := crust == 2
 		for entry in [[a, upper, radius, 130], [b, lower, radius * 0.75, 150]]:
-			var shards := FORM.crystals(float(entry[1]), float(entry[2]), int(entry[3]), seed_value + int(entry[3]))
+			var shards := FORM.crystals(float(entry[1]), float(entry[2]), int(entry[3]), seed_value + int(entry[3]), red)
 			(entry[0] as Node3D).add_child(shards)
 			arm["crust"].append(shards)
-		var knuckles := FORM.crystals(radius * 1.4, radius * 0.7, 34, seed_value + 9)
+		var knuckles := FORM.crystals(radius * 1.4, radius * 0.7, 34, seed_value + 9, red)
 		knuckles.rotation.x = PI * 0.5
 		hand.add_child(knuckles)
 		arm["crust"].append(knuckles)
 		var glow := OmniLight3D.new()
-		glow.light_color = Color(0.2, 0.45, 1.0)
+		glow.light_color = Color(1.0, 0.1, 0.12) if red else Color(0.2, 0.45, 1.0)
 		glow.light_energy = 1.6
 		glow.omni_range = 9.0
 		glow.position.y = upper * 0.7
@@ -247,6 +251,7 @@ func _reach(arm: Dictionary, goal: Vector3, curl: float) -> void:
 	var pole: Vector3 = arm["pole"]
 	var bend := (pole - direction * pole.dot(direction)).normalized()
 	var elbow := shoulder + direction * along + bend * sqrt(maxf(a * a - along * along, 0.0))
+	arm["elbow"] = elbow
 	_point(arm["a"], shoulder, elbow)
 	_point(arm["b"], elbow, end)
 	var hand: Node3D = arm["hand"]
@@ -374,7 +379,8 @@ func _build_hud() -> void:
 	stack.add_child(title)
 	bar = ProgressBar.new()
 	bar.custom_minimum_size = Vector2(520, 14)
-	bar.max_value = 2 + HAND_HEALTH * 2 + 1
+	bar.max_value = 2 + 2 + HAND_HEALTH * 2 + 1
+	red_health = [int(DIFFICULTY.value("red")), int(DIFFICULTY.value("red"))]
 	bar.value = bar.max_value
 	bar.show_percentage = false
 	stack.add_child(bar)
@@ -480,6 +486,12 @@ func detonate(drop: Dictionary) -> bool:
 	if gap > 12.0:
 		game._set_status_message("NOT YET. IT IS %d m FROM THE HANGING ROCK" % int(gap))
 		return false
+	if red_left() > 0:
+		# The rock lands a wound and the orishanite closes it. The charge is not spent.
+		_wake_now()
+		_heal_show()
+		game._set_status_message("THE CRIMSON CRYSTALS HEAL IT. SHOOT THEM OUT FIRST")
+		return false
 	drop["used"] = true
 	(drop["post"] as Node3D).hide()
 	_wake_now()
@@ -525,8 +537,76 @@ func _break_cyanite() -> void:
 
 # ---------- striking the Goliath hands ----------
 
+func red_left() -> int:
+	return int(red_health[0] > 0) + int(red_health[1] > 0)
+
+func _heal_show() -> void:
+	sounds["roar"].play()
+	for i in range(2):
+		if red_health[i] > 0:
+			_burst((arms[i]["hand"] as Node3D).global_position, Color(0.7, 0.02, 0.06), 0.35, 40, 6.0)
+	var full := bar.value
+	bar.value = full - 2.0
+	create_tween().tween_property(bar, "value", full, 2.0)
+
+# An arrow or energy blast travelling from one point to another this frame.
+func projectile_hit(from: Vector3, to: Vector3, damage: int) -> bool:
+	if state == "dead":
+		return false
+	var inverse := body.global_transform.affine_inverse()
+	var a: Vector3 = inverse * from
+	var b: Vector3 = inverse * to
+	for i in range(2):
+		if red_health[i] <= 0:
+			continue
+		var arm: Dictionary = arms[i]
+		for segment in [[arm["shoulder"].lerp(arm["elbow"], 0.35), arm["elbow"]], [arm["elbow"], arm["end"]]]:
+			var near := Geometry3D.get_closest_points_between_segments(a, b, segment[0], segment[1])
+			if near[0].distance_to(near[1]) < 2.1:
+				_wound_red(i, damage, body.global_transform * near[0])
+				return true
+	for i in range(2):
+		if planted[i] > 0.0 and hand_health[i] > 0:
+			var at: Vector3 = (goliath[i]["wrist"] as Node3D).global_position
+			if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < 3.0:
+				if phase >= 2 and red_left() == 0:
+					_wound_hand(i, damage)
+				else:
+					game._set_status_message("IT SHRUGS THAT OFF")
+				return true
+	var chest := Geometry3D.get_closest_point_to_segment(Vector3(0, 13.5, 0), a, b)
+	if chest.distance_to(Vector3(0, 13.5, 0)) < 3.4:
+		_wake_now()
+		_burst(body.global_transform * chest, Color(0.16, 0.02, 0.03), 0.2, 12, 4.0)
+		game._set_status_message("THE WOUND CLOSES. AIM FOR THE CRIMSON CRYSTALS" if red_left() > 0 else "ARROWS CAN'T REACH ANYTHING VITAL THERE")
+		return true
+	return false
+
+func _wound_red(i: int, damage: int, at: Vector3) -> void:
+	_wake_now()
+	red_health[i] -= damage
+	flash = 0.5
+	sounds["strike"].play()
+	_burst(at, Color(0.85, 0.03, 0.08), 0.3, 30, 8.0)
+	if red_health[i] > 0:
+		game._set_status_message("THE ORISHANITE CRACKS  (%d)" % red_health[i])
+	else:
+		var arm: Dictionary = arms[i]
+		_burst((arm["b"] as Node3D).global_position, Color(0.85, 0.03, 0.08), 0.6, 90, 12.0)
+		for node in arm["crust"]:
+			node.queue_free()
+		arm["crust"] = []
+		sounds["shatter"].play()
+		sounds["roar"].play()
+		level.quake(0.6)
+		game._set_status_message("ORISHANITE SHATTERED" if red_left() > 0 else "IT CAN NO LONGER HEAL. BREAK THE BLUE ARMS WITH THE ROCKS")
+	_update_bar()
+
 func strike(index: int) -> bool:
 	if state == "dead" or planted[index] <= 0.0 or hand_health[index] <= 0:
+		return false
+	if red_left() > 0:
+		game._set_status_message("THE CUT CLOSES AT ONCE. SHOOT OUT THE CRIMSON CRYSTALS")
 		return false
 	if phase < 2:
 		game._set_status_message("THE CYANITE ARMS KNOCK YOUR BLOW ASIDE. BREAK THEM WITH THE ROCKS")
@@ -535,7 +615,14 @@ func strike(index: int) -> bool:
 	if not TOOLS.has(game.backpack.held()):
 		game._set_status_message("BARE HANDS WON'T DO IT. HOLD A PICKAXE OR BLADE")
 		return false
-	hand_health[index] -= 1
+	var held: String = game.backpack.held()
+	if held == "red_blade":
+		game._set_health(game.health + 10.0)
+	_wound_hand(index, 2 if held.ends_with("_blade") else 1)
+	return true
+
+func _wound_hand(index: int, damage: int) -> void:
+	hand_health[index] = maxi(hand_health[index] - damage, 0)
 	flash = 0.5
 	sounds["strike"].play()
 	_burst((goliath[index]["wrist"] as Node3D).global_position, Color(0.16, 0.02, 0.03), 0.3, 30, 7.0)
@@ -553,11 +640,13 @@ func strike(index: int) -> bool:
 	else:
 		game._set_status_message("IT FLINCHES  (%d)" % hand_health[index])
 	_update_bar()
-	return true
 
 func _update_bar() -> void:
-	var left := cyanite + maxi(hand_health[0], 0) + maxi(hand_health[1], 0) + (0 if state == "dead" else 1)
+	var left := red_left() + cyanite + maxi(hand_health[0], 0) + maxi(hand_health[1], 0) + (0 if state == "dead" else 1)
 	bar.value = left
+	if red_left() > 0:
+		hint.text = "Its crimson arms heal it. Shoot the orishanite with your bow."
+		return
 	match phase:
 		1:
 			hint.text = "Lure it under a hanging rock, then blow the charge."
@@ -604,6 +693,7 @@ func _die() -> void:
 	sounds["drums"].stop()
 	sounds["roar"].play()
 	SaveManager.set_world_flag("chapter_4_complete", true)
+	_spoils()
 	var tween := create_tween()
 	tween.tween_interval(3.5)
 	tween.tween_callback(func() -> void:
@@ -612,6 +702,56 @@ func _die() -> void:
 		sounds["boom"].play()
 		_burst(global_position + Vector3(0, 1, 0), Color(0.35, 0.32, 0.3), 0.8, 90, 11.0)
 		_title_card("CHAPTER 04 COMPLETE", "The Colossus lies still.  To be continued."))
+
+# ---------- spoils ----------
+
+func _spoils() -> void:
+	_node("CYANITE  [USE WITH PICKAXE]", "cyanite", position + Vector3(-9, 0, 10), false)
+	_node("ORISHANITE  [USE WITH PICKAXE]", "orishanite", position + Vector3(9, 0, 10), true)
+	var post := _action_box(position + Vector3(0, 0, 20), Vector3(1.0, 1.4, 1.0), "WAKE IT AGAIN [USE]\n(keep your gear)")
+	post.set_meta("action", func() -> void: get_tree().reload_current_scene.call_deferred())
+
+func _action_box(at: Vector3, size: Vector3, text: String) -> StaticBody3D:
+	var box := StaticBody3D.new()
+	box.add_to_group("action")
+	var shape := CollisionShape3D.new()
+	var solid := BoxShape3D.new()
+	solid.size = size
+	shape.shape = solid
+	shape.position.y = size.y * 0.5
+	box.add_child(shape)
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 44
+	label.pixel_size = 0.006
+	label.position.y = size.y + 0.7
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	box.add_child(label)
+	level.add_child(box)
+	box.global_position = at
+	return box
+
+func _node(title: String, ore: String, at: Vector3, red: bool) -> void:
+	var box := _action_box(at, Vector3(2.4, 1.8, 2.4), title)
+	var shards := FORM.crystals(1.0, 1.0, 40, 7 if red else 8, red)
+	box.add_child(shards)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.1, 0.12) if red else Color(0.2, 0.45, 1.0)
+	glow.omni_range = 7.0
+	glow.position.y = 2.0
+	box.add_child(glow)
+	var left := [3]
+	box.set_meta("action", func() -> void:
+		if game.backpack.held() != "pickaxe":
+			game._set_status_message("HOLD A PICKAXE TO MINE IT")
+			return
+		left[0] -= 1
+		game.backpack.add(ore, 4)
+		sounds["strike"].play()
+		_burst(box.global_position + Vector3(0, 1, 0), Color(0.85, 0.03, 0.08) if red else Color(0.08, 0.3, 0.9), 0.2, 24, 6.0)
+		game._set_status_message("+4 %s ORE   (craft with it in your backpack)" % ore.to_upper())
+		if left[0] <= 0:
+			box.queue_free())
 
 # ---------- attacks ----------
 
@@ -884,16 +1024,16 @@ func _process(delta: float) -> void:
 		"fight":
 			if attack == "":
 				rotation.y = lerp_angle(rotation.y, atan2(away.x, away.z), delta * 1.3)
-				var speed: float = [2.3, 3.0, 1.9][phase - 1]
+				var speed: float = [2.3, 3.0, 1.9][phase - 1] * DIFFICULTY.value("pace")
 				if away.length() > STOP:
 					position += away.normalized() * speed * delta
 					var flat := Vector2(position.x, position.z).limit_length(46.0)
 					position = Vector3(flat.x, 0.0, flat.y)
-				cooldown -= delta
+				cooldown -= delta * DIFFICULTY.value("pace")
 				if cooldown <= 0.0:
 					_choose_attack(away.length())
 			else:
-				_run_attack(delta)
+				_run_attack(delta * DIFFICULTY.value("pace"))
 	for i in range(2):
 		planted[i] = maxf(0.0, planted[i] - delta)
 	if ring_radius > 0.0:

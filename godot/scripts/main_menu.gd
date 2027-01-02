@@ -103,37 +103,38 @@ func _build_main_menu() -> void:
 	content.add_child(status_label)
 
 func _start_new_game() -> void:
-	if SaveManager.has_save():
-		var confirmation := ConfirmationDialog.new()
-		confirmation.dialog_text = "Start a new campaign and replace the existing local save?"
-		confirmation.confirmed.connect(func() -> void:
-			SaveManager.new_game()
-			SaveManager.set_world_flag("play_intro", true)
-			_enter_game_with_loading()
-		)
-		add_child(confirmation)
-		confirmation.popup_centered()
-		return
-	SaveManager.new_game()
-	SaveManager.set_world_flag("play_intro", true)
-	_enter_game_with_loading()
+	_choose_mode(func(mode: String) -> void:
+		SaveManager.new_game()
+		SaveManager.set_world_flag("difficulty", mode)
+		SaveManager.set_world_flag("play_intro", true)
+		_enter_game_with_loading())
 
 # A shortcut to Chapter 4 for testing. It uses the one save slot, so ask first.
 func _test_colossus() -> void:
-	var begin := func() -> void:
+	_choose_mode(func(mode: String) -> void:
 		SaveManager.new_game()
+		SaveManager.set_world_flag("difficulty", mode)
 		SaveManager.set_checkpoint(4, "The Colossus", "colossus_cave", Vector3.ZERO)
-		SaveManager.set_inventory_item("pickaxe", 1)
-		SaveManager.set_inventory_item("bandage", 3)
-		_enter_game_with_loading()
-	if not SaveManager.has_save():
-		begin.call()
-		return
-	var confirmation := ConfirmationDialog.new()
-	confirmation.dialog_text = "This replaces your current save. Jump to the Colossus?"
-	confirmation.confirmed.connect(begin)
-	add_child(confirmation)
-	confirmation.popup_centered()
+		for item in {"pickaxe": 1, "bow": 1, "arrow": 30, "bandage": 3}.keys():
+			SaveManager.set_inventory_item(item, {"pickaxe": 1, "bow": 1, "arrow": 30, "bandage": 3}[item])
+		SaveManager.set_world_flag("hotbar", ["bow", "pickaxe", "", "", ""])
+		_enter_game_with_loading())
+
+func _choose_mode(begin: Callable) -> void:
+	_make_screen("DIFFICULTY")
+	var replace := SaveManager.has_save()
+	for entry in [["EASY", "easy"], ["NORMAL", "normal"], ["HARDCORE  (ONE LIFE)", "hardcore"]]:
+		var mode: String = entry[1]
+		_add_button(entry[0], func() -> void:
+			if not replace:
+				begin.call(mode)
+				return
+			var confirmation := ConfirmationDialog.new()
+			confirmation.dialog_text = "This replaces your current save. Continue?"
+			confirmation.confirmed.connect(func() -> void: begin.call(mode))
+			add_child(confirmation)
+			confirmation.popup_centered())
+	_add_button("BACK", _build_main_menu)
 
 func _continue_game() -> void:
 	if not SaveManager.has_save():

@@ -446,12 +446,47 @@ func _build_cave() -> void:
 	for i in range(18):
 		var size := Vector3(rng.randf_range(0.5, 2.4), rng.randf_range(0.1, 0.5), rng.randf_range(0.4, 1.6))
 		_solid(size, Vector3(rng.randf_range(-22.0, 22.0), size.y * 0.4, rng.randf_range(40.0, 52.0)), metal, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
-	_photo(Vector3(-5.0, 1.4, 55.0), 0.0, "A DRAWING: BREAK THE BLUE ARMS WITH THE ROCKS. THEN TAKE AWAY WHAT IT STANDS ON.")
+	_photo(Vector3(-5.0, 1.4, 55.0), 0.0, "A DRAWING: RED HEALS. SHOOT THE RED. CRUSH THE BLUE. THEN TAKE AWAY WHAT IT STANDS ON.")
 	_solid(Vector3(1.4, 1.1, 1.0), Vector3(-5.0, 0.55, 54.4), game._material(Color(0.25, 0.17, 0.09), 0.0, 0.9, Color.BLACK, "bark"))
 	boss = COLOSSUS.new()
 	boss.position = Vector3(0, 0, -30)
+	for at in [Vector3(-4.0, 0, 51.0), Vector3(-38.0, 0, 8.0), Vector3(38.0, 0, 8.0)]:
+		_build_quiver(at)
 	add_child(boss)
 	boss.setup(game, self)
+
+# A quiver that never runs out, so the fight can't get stuck.
+func _build_quiver(at: Vector3) -> void:
+	var box := StaticBody3D.new()
+	box.position = at
+	box.add_to_group("action")
+	var shape := CollisionShape3D.new()
+	var solid := BoxShape3D.new()
+	solid.size = Vector3(0.8, 1.4, 0.8)
+	shape.shape = solid
+	shape.position.y = 0.7
+	box.add_child(shape)
+	var leather: Material = game._material(Color(0.28, 0.16, 0.08), 0.0, 0.8)
+	game._add_box(box, "Case", Vector3(0.5, 0.9, 0.5), Vector3(0, 0.45, 0), leather)
+	for i in range(6):
+		game._add_box(box, "Shaft%d" % i, Vector3(0.04, 0.6, 0.04), Vector3((i % 3 - 1) * 0.13, 1.15, (i / 3) * 0.16 - 0.08), game._material(Color(0.7, 0.6, 0.4), 0.0, 0.8))
+	var label := Label3D.new()
+	label.text = "QUIVER [USE]"
+	label.font_size = 40
+	label.pixel_size = 0.006
+	label.position.y = 1.8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	box.add_child(label)
+	box.set_meta("action", func() -> void:
+		var has_bow := false
+		for id in ["bow", "longbow", "cyan_bow", "red_bow"]:
+			has_bow = has_bow or game.backpack.count(id) > 0
+		if not has_bow:
+			game.backpack.add("bow", 1)
+		if game.backpack.count("arrow") < 30:
+			game.backpack.add("arrow", 30 - game.backpack.count("arrow"))
+		game._set_status_message("QUIVER FILLED"))
+	add_child(box)
 
 func objective_text() -> String:
 	if chapter == 3:

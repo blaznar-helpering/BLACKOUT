@@ -113,6 +113,43 @@ func _check(game: Node3D) -> bool:
 				boss._run_attack(0.1) if boss.attack != "" else null
 				boss._process(0.02)
 		game.health = 100.0
+		boss.position = boss.drops[0]["under"]
+		good = not boss.detonate(boss.drops[0]) and good # healed, charge kept
+		# Break the orishanite with real arrows, aimed from close by.
+		game.backpack.add("bow", 1)
+		game.backpack.add("arrow", 60)
+		boss.set_process(false)
+		for i in range(2):
+			for shot in range(6):
+				if boss.red_health[i] <= 0:
+					break
+				var aim: Vector3 = boss.body.global_transform * (boss.arms[i]["elbow"] as Vector3).lerp(boss.arms[i]["end"], 0.5)
+				good = boss.projectile_hit(aim + Vector3(0, 0, 8), aim - Vector3(0, 0, 2), 1) and good
+		boss.set_process(true)
+		print("RED LEFT ", boss.red_left())
+		good = good and boss.red_left() == 0
+		var arrows: int = game.backpack.count("arrow")
+		game.backpack.assign("bow", 0)
+		game.backpack.select(0)
+		game.next_shot = 0.0
+		game.player.camera.rotation.x = 1.2
+		game._use_focused_object()
+		print("ARROWS USED ", arrows - game.backpack.count("arrow"))
+		good = good and arrows - game.backpack.count("arrow") == 1
+		game.backpack.add("cyanite", 20)
+		game.backpack.add("orishanite", 20)
+		game.backpack.add("scrap", 20)
+		game.backpack.add("timber", 20)
+		game.backpack.add("hide", 2)
+		for id in ["longbow", "cyan_bow", "cyan_blade", "red_blade", "cyan_plate", "red_mail"]:
+			game.backpack._craft(id)
+			good = game.backpack.count(id) == 1 and good
+		print("GEAR armor=%.2f slot=%s" % [game.backpack.armor(), game.backpack.slots[0]])
+		game.backpack.assign("cyan_blade", 0)
+		game.next_shot = 0.0
+		game._use_focused_object()
+		game.backpack.assign("pickaxe", 0)
+		game.health = 100.0
 		for i in range(2):
 			boss.position = boss.drops[i]["under"]
 			good = boss.detonate(boss.drops[i]) and good
@@ -125,6 +162,18 @@ func _check(game: Node3D) -> bool:
 		print("PHASE ", boss.phase)
 		boss.position = boss.drops[2]["under"]
 		good = boss.detonate(boss.drops[2]) and good
+		var ore := 0
+		for node in get_nodes_in_group("action"):
+			if node.get_parent() == game.levels:
+				ore += 1
+		print("ACTIONS ", ore)
+		game.backpack.select(0)
+		for mode in ["easy", "hardcore"]:
+			root.get_node("SaveManager").set_world_flag("difficulty", mode)
+			game.health = 100.0
+			game.backpack.flags()["worn"] = []
+			game._damage(10.0, "test")
+			print("MODE ", mode, " damage ", 100.0 - game.health)
 		print("BOSS ", boss.state, " health bar ", boss.bar.value)
 		good = good and boss.state == "dead"
 	else:
