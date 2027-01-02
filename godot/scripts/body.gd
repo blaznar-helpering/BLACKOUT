@@ -29,7 +29,7 @@ var left_punch := false
 var clock := 0.0
 var land := 0.0
 
-const CLIPS := {"swing": 0.55, "mine": 0.7, "jab": 0.42, "slash": 0.4, "punch": 0.38, "grab": 0.6, "eat": 1.1, "craft": 1.2, "heal": 1.3, "hurt": 0.4, "equip": 0.35, "cast": 0.8, "check": 2.2, "draw": 0.55}
+const CLIPS := {"swing": 0.55, "mine": 0.7, "jab": 0.42, "slash": 0.4, "punch": 0.38, "grab": 0.6, "eat": 1.1, "craft": 1.2, "heal": 1.3, "hurt": 0.4, "equip": 0.35, "cast": 0.8, "check": 2.2, "draw": 0.55, "chop": 0.62, "backhand": 0.42, "thrust": 0.46, "heavy": 0.8, "surge": 0.9}
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -182,8 +182,70 @@ func use_animation(empty_target: bool) -> void:
 			else:
 				play("grab")
 
-func swing_hands() -> void:
-	use_animation(false)
+const MODELS := preload("res://scripts/models.gd")
+const ITEMS := preload("res://scripts/items.gd")
+var combo := 0
+
+# Plays the swing for what is held and returns how long until it lands.
+func attack(id: String) -> float:
+	var moves: Array = ["punch"]
+	var tint := Color(0, 0, 0, 0)
+	match id:
+		"stone_axe", "hatchet":
+			moves = ["chop", "backhand"]
+		"stone_pickaxe", "pickaxe":
+			moves = ["mine"]
+		"hammer":
+			moves = ["heavy"]
+		"stone_knife", "knife":
+			moves = ["slash", "backhand", "thrust"]
+		"stone_spear", "spear":
+			moves = ["jab"]
+		"stone_sword", "sword", "cyan_blade", "red_blade":
+			moves = ["slash", "backhand", "chop"]
+			tint = Color(0.9, 0.95, 1.0, 0.35)
+			if id == "cyan_blade":
+				tint = Color(0.15, 0.6, 1.0, 0.8)
+			elif id == "red_blade":
+				tint = Color(1.0, 0.1, 0.12, 0.8)
+		"fishing_rod":
+			moves = ["cast"]
+	combo += 1
+	var move: String = moves[combo % moves.size()]
+	if move == "punch":
+		left_punch = not left_punch
+	play(move)
+	var delay: float = float(CLIPS[move]) * (0.5 if move in ["chop", "mine", "heavy"] else 0.38)
+	if tint.a > 0.0:
+		get_tree().create_timer(delay * 0.7, false).timeout.connect(_trail.bind(tint, move))
+	return delay
+
+# A fading arc left behind by a blade.
+func _trail(tint: Color, move: String) -> void:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in range(17):
+		var t := i / 16.0
+		var angle := lerpf(-0.2, 2.6, t)
+		for radius in [0.42, 0.42 + 0.13 * sin(t * PI)]:
+			builder.set_color(Color(tint.r, tint.g, tint.b, tint.a * sin(t * PI)))
+			builder.add_vertex(Vector3(cos(angle) * radius, sin(angle) * radius * 0.6, 0))
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var arc := MeshInstance3D.new()
+	arc.mesh = builder.commit()
+	arc.material_override = material
+	arc.position = Vector3(0.05, -0.2, -0.75)
+	arc.rotation.z = {"slash": 0.35, "backhand": 2.5, "chop": -0.9}.get(move, 0.35)
+	player.get_node("Camera3D").add_child(arc)
+	var fade := arc.create_tween()
+	fade.tween_property(arc, "rotation:z", arc.rotation.z + (-0.7 if move == "backhand" else 0.7), 0.18)
+	fade.parallel().tween_property(material, "albedo_color:a", 0.0, 0.2)
+	fade.tween_callback(arc.queue_free)
 
 func hold(id: String) -> void:
 	if id == holding or tool_root == null:
@@ -191,67 +253,19 @@ func hold(id: String) -> void:
 	holding = id
 	for child in tool_root.get_children():
 		child.queue_free()
-	var wood := _mat(Color(0.34, 0.22, 0.12), 0.85)
-	var steel := _mat(Color(0.5, 0.54, 0.57), 0.35)
-	var tool := Node3D.new()
-	tool.rotation.x = -0.35
-	tool_root.add_child(tool)
-	match id:
-		"hatchet":
-			_rod(tool, 0.016, 0.4, Vector3(0, 0.1, 0), wood)
-			_box(tool, Vector3(0.025, 0.09, 0.13), Vector3(0, 0.27, -0.065), steel)
-			_box(tool, Vector3(0.008, 0.13, 0.03), Vector3(0, 0.27, -0.14), steel)
-		"pickaxe":
-			_rod(tool, 0.017, 0.5, Vector3(0, 0.13, 0), wood)
-			for side in [-1.0, 1.0]:
-				var point := _tube_cone(tool, 0.026, 0.24, Vector3(0, 0.37, side * 0.11), steel)
-				point.rotation.x = side * (PI * 0.5 + 0.25)
-		"hammer":
-			_rod(tool, 0.017, 0.36, Vector3(0, 0.08, 0), wood)
-			_box(tool, Vector3(0.07, 0.07, 0.18), Vector3(0, 0.26, -0.02), steel)
-		"knife":
-			_rod(tool, 0.018, 0.11, Vector3(0, 0.0, 0), wood)
-			_box(tool, Vector3(0.06, 0.012, 0.03), Vector3(0, 0.06, 0), steel)
-			_box(tool, Vector3(0.008, 0.19, 0.034), Vector3(0, 0.16, 0), steel)
-		"spear":
+	if id != "":
+		var tool := MODELS.build(id)
+		tool.rotation.x = -0.35
+		if ITEMS.is_kind(id, "spear"):
 			tool.rotation.x = -1.25
-			_rod(tool, 0.014, 1.2, Vector3(0, 0.25, 0), wood)
-			_tube_cone(tool, 0.035, 0.17, Vector3(0, 0.93, 0), steel)
-		"bow", "longbow", "cyan_bow", "red_bow":
-			# Stand it upright in the fist: a smooth curve with the string across its tips.
-			tool.rotation = Vector3(0.0, 0.0, 0.35)
-			var limb := wood
-			if id == "cyan_bow" or id == "red_bow":
-				var tint := Color(0.1, 0.45, 0.95) if id == "cyan_bow" else Color(0.85, 0.05, 0.1)
-				limb = _mat(tint, 0.25)
-				limb.emission_enabled = true
-				limb.emission = tint * 0.6
-			var half := 0.26 if id == "bow" else 0.34
-			var points: Array[Vector3] = []
-			for i in range(9):
-				var s := (i - 4) / 4.0
-				points.append(Vector3(0, 0.04 + s * half, s * s * 0.11 - 0.02))
-			for i in range(8):
-				var from := points[i]
-				var to := points[i + 1]
-				var piece := _rod(tool, 0.017 - absf(i - 3.5) * 0.002, from.distance_to(to) * 1.15, (from + to) * 0.5, limb)
-				piece.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
-			_rod(tool, 0.0025, half * 2.0, Vector3(0, 0.04, 0.09), steel)
-		"cyan_blade", "red_blade":
-			var tint := Color(0.1, 0.45, 0.95) if id == "cyan_blade" else Color(0.85, 0.05, 0.1)
-			var edge := _mat(tint, 0.15)
-			edge.emission_enabled = true
-			edge.emission = tint * 0.8
-			_rod(tool, 0.018, 0.16, Vector3(0, 0.0, 0), wood)
-			_box(tool, Vector3(0.14, 0.022, 0.04), Vector3(0, 0.09, 0), steel)
-			_box(tool, Vector3(0.012, 0.46, 0.07), Vector3(0, 0.33, 0), edge)
-			_tube_cone(tool, 0.035, 0.11, Vector3(0, 0.61, 0), edge)
-		"fishing_rod":
+		elif id == "fishing_rod":
 			tool.rotation.x = -0.9
-			_rod(tool, 0.01, 1.3, Vector3(0, 0.55, 0), wood)
-			_rod(tool, 0.002, 0.6, Vector3(0, 0.9, 0), steel)
-		_:
+		elif ITEMS.BOWS.has(id):
+			tool.rotation = Vector3(0.0, 0.0, 0.35)
+		elif ITEMS.category(id) != "tool":
 			tool.queue_free()
+			return
+		tool_root.add_child(tool)
 	play("equip")
 
 func _rod(parent: Node3D, radius: float, length: float, pos: Vector3, material: Material) -> MeshInstance3D:
@@ -275,27 +289,33 @@ func dress(list: Array) -> void:
 	for part in armor_parts:
 		part.queue_free()
 	armor_parts.clear()
-	var plate := _mat(Color(0.28, 0.31, 0.33), 0.35)
-	var leather := _mat(Color(0.2, 0.12, 0.07), 0.7)
-	if list.has("vest"):
-		armor_parts.append(_box(self, Vector3(0.36, 0.34, 0.07), Vector3(0, 1.09, 0.17), leather))
-		for i in range(3):
-			armor_parts.append(_box(self, Vector3(0.3, 0.07, 0.03), Vector3(0, 0.99 + i * 0.1, 0.125), plate))
-	for pair in [["cyan_plate", Color(0.1, 0.4, 0.85)], ["red_mail", Color(0.7, 0.05, 0.08)]]:
-		if list.has(pair[0]):
-			var ore := _mat(pair[1], 0.25)
-			armor_parts.append(_box(self, Vector3(0.38, 0.36, 0.08), Vector3(0, 1.09, 0.17), ore))
-			for i in range(3):
-				armor_parts.append(_box(self, Vector3(0.1, 0.09, 0.04), Vector3((i - 1) * 0.12, 1.16, 0.12), ore))
-	if list.has("gauntlets"):
-		for arm in arms:
-			var guard := _rod(arm, 0.062, 0.17, Vector3(0, 0, 0.15), leather)
-			guard.rotation.x = PI * 0.5
-			armor_parts.append(guard)
-			armor_parts.append(_box(arm, Vector3(0.07, 0.025, 0.15), Vector3(0, 0.062, 0.14), plate))
-	if list.has("boots"):
-		for knee in knees:
-			armor_parts.append(_box(knee, Vector3(0.17, 0.13, 0.23), Vector3(0, -0.35, -0.03), leather))
+	# Each worn piece takes the colour of its tier; ore pieces carry glowing trim.
+	for id in list:
+		var colors := MODELS.tier(str(id))
+		var ore := str(id).begins_with("cyan_") or str(id).begins_with("red_")
+		match ITEMS.slot(str(id)):
+			"chest":
+				_part(self, Vector3(0.38, 0.36, 0.08), Vector3(0, 1.09, 0.17), colors[0])
+				for i in range(3):
+					_part(self, Vector3(0.3 - i * 0.02, 0.06, 0.03), Vector3(0, 0.98 + i * 0.09, 0.12), colors[1])
+				for x in [-0.22, 0.22]:
+					_part(self, Vector3(0.13, 0.08, 0.15), Vector3(x, 1.28, 0.2), colors[1])
+				if ore:
+					_part(self, Vector3(0.07, 0.09, 0.03), Vector3(0, 1.2, 0.11), colors[2])
+			"hands":
+				for arm in arms:
+					var guard := _rod(arm, 0.064, 0.18, Vector3(0, 0, 0.15), MODELS.mat(colors[0]))
+					guard.rotation.x = PI * 0.5
+					armor_parts.append(guard)
+					_part(arm, Vector3(0.075, 0.025, 0.15), Vector3(0, 0.064, 0.14), colors[1])
+					_part(arm, Vector3(0.018, 0.018, 0.16), Vector3(0, 0.08, 0.14), colors[2])
+			"feet":
+				for knee in knees:
+					_part(knee, Vector3(0.17, 0.13, 0.25), Vector3(0, -0.36, -0.04), colors[0])
+					_part(knee, Vector3(0.18, 0.04, 0.16), Vector3(0, -0.27, 0.01), colors[1])
+
+func _part(parent: Node3D, size: Vector3, pos: Vector3, material: String) -> void:
+	armor_parts.append(_box(parent, size, pos, MODELS.mat(material)))
 
 func curl_hands() -> void:
 	for h in range(hands.size()):
@@ -452,6 +472,35 @@ func _physics_process(delta: float) -> void:
 			rot[1].z += 0.35 * up
 			pos[0] = pos[0].lerp(Vector3(0.1, -0.22, -0.36 + loose * 0.1), up)
 			grip[0] = lerpf(grip[0], 1.0 - loose, up)
+		"chop":
+			var lift := smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(0.38, 0.55, t))
+			var strike := smoothstep(0.36, 0.55, t) * (1.0 - smoothstep(0.7, 1.0, t))
+			pos[1] += Vector3(-0.1 * lift - 0.2 * strike, 0.22 * lift - 0.1 * strike, 0.06 * lift - 0.2 * strike)
+			rot[1] += Vector3(1.2 * lift - 1.4 * strike, 0.2 * lift, 0)
+		"backhand":
+			var sweep := smoothstep(0.1, 0.65, t)
+			var out := _pulse(t, 0.0, 1.0)
+			pos[1] += Vector3(lerpf(-0.45, 0.14, sweep) * out, out * 0.07, -out * 0.14)
+			rot[1] += Vector3(0, lerpf(1.1, -0.7, sweep) * out, out * 0.9)
+		"thrust":
+			var poke := _pulse(t, 0.1, 0.9)
+			pos[1] += Vector3(-0.22 * poke, 0.08 * poke, -0.3 * poke)
+			rot[1] += Vector3(-0.9 * poke, 0.1 * poke, 0)
+		"heavy":
+			var lift := smoothstep(0.0, 0.42, t) * (1.0 - smoothstep(0.45, 0.6, t))
+			var strike := smoothstep(0.43, 0.6, t) * (1.0 - smoothstep(0.75, 1.0, t))
+			for i in range(2):
+				var side := -1.0 if i == 0 else 1.0
+				pos[i] = pos[i].lerp(Vector3(side * 0.09, -0.06, -0.38), lift).lerp(Vector3(side * 0.09, -0.38, -0.6), strike)
+				rot[i].x += 1.1 * lift - 0.9 * strike
+				grip[i] = 1.0
+		"surge":
+			var up := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.75, 1.0, t))
+			for i in range(2):
+				var side := -1.0 if i == 0 else 1.0
+				pos[i] = pos[i].lerp(Vector3(side * 0.2, -0.1 + sin(clock * 30.0) * 0.008, -0.45), up)
+				rot[i].x += 0.8 * up
+				grip[i] = lerpf(grip[i], 1.0, up)
 		"equip":
 			pos[1].y -= (1.0 - t) * 0.28
 			rot[1].x -= (1.0 - t) * 0.9

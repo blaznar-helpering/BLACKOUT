@@ -95,7 +95,7 @@ func _process(delta: float) -> void:
 			game._set_status_message("YOUR TORCH BURNED OUT")
 
 func use_pond() -> void:
-	if fishing == 0 and game.backpack.held() == "spear":
+	if fishing == 0 and game.ITEMS.is_kind(game.backpack.held(), "spear"):
 		if randf() < 0.5:
 			give("raw_fish", 1)
 			game._set_status_message("SPEARED A FISH!")
@@ -185,7 +185,7 @@ func use(target: Node) -> void:
 			else:
 				target.set_meta("ready_at", clock + 90.0)
 				give("raw_meat", 1)
-				if game.backpack.held() == "knife":
+				if game.ITEMS.is_kind(game.backpack.held(), "knife"):
 					give("hide", 1)
 					game._set_status_message("TRAP CAUGHT SOMETHING  +1 MEAT  +1 HIDE")
 				else:

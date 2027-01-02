@@ -10,7 +10,7 @@ const FORM := preload("res://scripts/colossus_mesh.gd")
 const AUDIO := preload("res://scripts/colossus_audio.gd")
 const DIFFICULTY := preload("res://scripts/difficulty.gd")
 const STOP := 11.0
-const TOOLS := ["pickaxe", "hatchet", "spear", "hammer", "knife", "cyan_blade", "red_blade"]
+const ITEMS := preload("res://scripts/items.gd")
 const HAND_HEALTH := 3
 const SHOULDER_Y := [16.0, 14.3, 11.9, 10.0]
 
@@ -274,7 +274,7 @@ func _point(node: Node3D, from: Vector3, to: Vector3) -> void:
 func _add_wrist_target(arm: Dictionary, index: int) -> void:
 	var solid := StaticBody3D.new()
 	solid.top_level = true
-	solid.add_to_group("action")
+	solid.add_to_group("strike")
 	solid.set_meta("action", func() -> void: strike(index))
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -282,7 +282,7 @@ func _add_wrist_target(arm: Dictionary, index: int) -> void:
 	shape.shape = box
 	solid.add_child(shape)
 	var label := Label3D.new()
-	label.text = "STRIKE [USE]"
+	label.text = "STRIKE [ATTACK]"
 	label.font_size = 64
 	label.pixel_size = 0.008
 	label.position.y = 2.6
@@ -551,6 +551,18 @@ func _heal_show() -> void:
 	create_tween().tween_property(bar, "value", full, 2.0)
 
 # An arrow or energy blast travelling from one point to another this frame.
+# Where a hunting arrow should go.
+func weak_point() -> Vector3:
+	if state == "dead":
+		return Vector3.INF
+	for i in range(2):
+		if red_health[i] > 0:
+			return body.global_transform * (arms[i]["elbow"] as Vector3)
+	for i in range(2):
+		if planted[i] > 0.0 and hand_health[i] > 0:
+			return (goliath[i]["wrist"] as Node3D).global_position
+	return body.global_transform * Vector3(0, 13.5, 0)
+
 func projectile_hit(from: Vector3, to: Vector3, damage: int) -> bool:
 	if state == "dead":
 		return false
@@ -613,13 +625,13 @@ func strike(index: int) -> bool:
 		game._set_status_message("THE CYANITE ARMS KNOCK YOUR BLOW ASIDE. BREAK THEM WITH THE ROCKS")
 		sounds["shatter"].play()
 		return false
-	if not TOOLS.has(game.backpack.held()):
-		game._set_status_message("BARE HANDS WON'T DO IT. HOLD A PICKAXE OR BLADE")
+	if int(ITEMS.MELEE.get(game.backpack.held(), [0])[0]) <= 0:
+		game._set_status_message("BARE HANDS WON'T DO IT. HOLD A WEAPON OR TOOL")
 		return false
 	var held: String = game.backpack.held()
 	if held == "red_blade":
 		game._set_health(game.health + 10.0)
-	_wound_hand(index, 2 if held.ends_with("_blade") else 1)
+	_wound_hand(index, int(ITEMS.MELEE[held][0]) * game.power())
 	return true
 
 func _wound_hand(index: int, damage: int) -> void:
@@ -735,6 +747,7 @@ func _action_box(at: Vector3, size: Vector3, text: String) -> StaticBody3D:
 
 func _node(title: String, ore: String, at: Vector3, red: bool) -> void:
 	var box := _action_box(at, Vector3(2.4, 1.8, 2.4), title)
+	box.add_to_group("strike")
 	var shards := FORM.crystals(1.0, 1.0, 40, 7 if red else 8, red)
 	box.add_child(shards)
 	var glow := OmniLight3D.new()
@@ -744,14 +757,14 @@ func _node(title: String, ore: String, at: Vector3, red: bool) -> void:
 	box.add_child(glow)
 	var left := [3]
 	box.set_meta("action", func() -> void:
-		if game.backpack.held() != "pickaxe":
+		if not ITEMS.is_kind(game.backpack.held(), "pickaxe"):
 			game._set_status_message("HOLD A PICKAXE TO MINE IT")
 			return
 		left[0] -= 1
-		game.backpack.add(ore, 4)
+		game.backpack.add(ore, 6)
 		sounds["strike"].play()
 		_burst(box.global_position + Vector3(0, 1, 0), Color(0.85, 0.03, 0.08) if red else Color(0.08, 0.3, 0.9), 0.2, 24, 6.0)
-		game._set_status_message("+4 %s ORE   (craft with it in your backpack)" % ore.to_upper())
+		game._set_status_message("+6 %s ORE   (craft with it in your backpack)" % ore.to_upper())
 		if left[0] <= 0:
 			box.queue_free())
 

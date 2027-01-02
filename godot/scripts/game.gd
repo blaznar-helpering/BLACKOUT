@@ -23,6 +23,12 @@ var health := 100.0
 var health_label: Label
 var wood_sound: AudioStreamPlayer
 var next_shot := 0.0
+var attack_wait := 0.0
+var attacking := false
+var surge_time := 0.0
+var ability_wait := 0.0
+var ability_button: Button
+var revived := false
 var survival_label: Label
 var building_panel: PanelContainer
 var placed_structures: Array = []
@@ -121,6 +127,7 @@ func _ready() -> void:
 		for i in range(16):
 			PROPS.spawn(self, Vector3(-2.2 if i % 2 == 0 else 2.2, 0.6, -5.0 - i * 10.0), i % 3 == 0, Color(0.16, 0.17, 0.18))
 	backpack.select(backpack.selected)
+	apply_set_bonus()
 	var air: Node3D = ATMOSPHERE.new()
 	add_child(air)
 	air.setup(self, chapter)
@@ -182,6 +189,12 @@ func _process(delta: float) -> void:
 				_update_survival()
 		SaveManager.add_play_time(delta)
 		next_shot = maxf(0.0, next_shot - delta)
+		attack_wait = maxf(0.0, attack_wait - delta)
+		surge_time = maxf(0.0, surge_time - delta)
+		ability_wait = maxf(0.0, ability_wait - delta)
+		if attacking and attack_wait <= 0.0:
+			attack()
+		update_ability_button()
 		if health < 100.0 and health > 0.0 and is_instance_valid(backpack) and backpack.worn().has("red_mail"):
 			_set_health(health + delta)
 		autosave_elapsed += delta
@@ -409,6 +422,19 @@ func _build_hud() -> void:
 		hud_stack.add_child(survival_label)
 		_update_survival()
 	_build_inventory_hud(layer)
+	ability_button = Button.new()
+	ability_button.anchor_left = 1.0
+	ability_button.anchor_right = 1.0
+	ability_button.anchor_top = 1.0
+	ability_button.anchor_bottom = 1.0
+	ability_button.offset_left = -268
+	ability_button.offset_right = -146
+	ability_button.offset_top = -246
+	ability_button.offset_bottom = -178
+	ability_button.add_to_group("touch_ui")
+	ability_button.pressed.connect(use_ability)
+	ability_button.hide()
+	layer.add_child(ability_button)
 	torch_light = ULTRA.flashlight(player.get_node("Camera3D"))
 	torch_light.shadow_enabled = SaveManager.get_graphics_preset() == "Ultra"
 	var light_button := Button.new()
@@ -483,6 +509,21 @@ func _build_mobile_controls(layer: CanvasLayer) -> void:
 	layer.add_child(use_button)
 	use_button.pressed.connect(_use_focused_object)
 
+	# Hold ATTACK to keep swinging.
+	var attack_button := Button.new()
+	attack_button.name = "MobileAttackButton"
+	attack_button.text = "ATTACK"
+	attack_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	attack_button.position = Vector2(-268, -164)
+	attack_button.size = Vector2(122, 122)
+	attack_button.z_index = 100
+	attack_button.add_to_group("touch_ui")
+	layer.add_child(attack_button)
+	attack_button.button_down.connect(func() -> void:
+		attacking = true
+		attack())
+	attack_button.button_up.connect(func() -> void: attacking = false)
+
 	var pause_button := Button.new()
 	pause_button.name = "MobilePauseButton"
 	pause_button.text = "Ⅱ"
@@ -507,15 +548,6 @@ func _use_focused_object() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var target: Node = null if hit.is_empty() else hit.get("collider") as Node
 	var useful := target != null and (target.is_in_group("tree") or target.is_in_group("resource_node") or target.is_in_group("survival_use") or target.is_in_group("action") or target.is_in_group("log") or target.is_in_group("interactable"))
-	var held: String = backpack.held()
-	# With a bow or an ore blade, USE attacks unless there is something here to use.
-	if not useful and ITEMS.BOWS.has(held):
-		_shoot(held)
-		return
-	if held == "cyan_blade" and not (useful and target.is_in_group("action")) and next_shot <= 0.0:
-		next_shot = 0.9
-		ARROW.fire(self, 3, Color(0.25, 0.7, 1.0), true)
-		wood_sound_play(0.55)
 	if target == null:
 		body_model.use_animation(true)
 		return
@@ -538,6 +570,91 @@ func _use_focused_object() -> void:
 	else:
 		pass
 
+func attack() -> void:
+	if paused or survival_dead or leaving or not player.is_physics_processing() or attack_wait > 0.0 or backpack.is_open():
+		return
+	var held: String = backpack.held()
+	if ITEMS.BOWS.has(held):
+		attack_wait = 0.65
+		_shoot(held)
+		return
+	attack_wait = float(ITEMS.MELEE.get(held, [0, 0.5])[1]) * (0.65 if surge_time > 0.0 else 1.0)
+	var delay: float = body_model.attack(held)
+	get_tree().create_timer(delay, false).timeout.connect(_land_attack.bind(held))
+
+# The moment the swing connects.
+func _land_attack(held: String) -> void:
+	if survival_dead or not is_instance_valid(player):
+		return
+	if held == "cyan_blade":
+		ARROW.fire(self, 2 * power(), Color(0.25, 0.7, 1.0), true)
+	var camera: Camera3D = player.camera
+	var from := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_transform.basis.z * 4.8)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		wood_sound_play(2.6)
+		return
+	var target := hit["collider"] as Node
+	body_model.shake = maxf(body_model.shake, 0.12)
+	if target.is_in_group("tree"):
+		_punch_tree(hit["position"])
+	elif target.is_in_group("strike"):
+		(target.get_meta("action") as Callable).call()
+	elif target.is_in_group("resource_node") and str(target.get_meta("kind")) in ["timber", "stone", "pebbles"]:
+		_gather(target)
+	elif target is RigidBody3D:
+		(target as RigidBody3D).apply_central_impulse(-camera.global_transform.basis.z * 30.0)
+		wood_sound_play(1.3)
+	else:
+		_chips(hit["position"])
+		wood_sound_play(1.5)
+
+# Damage multiplier from Blood Surge.
+func power() -> int:
+	return 2 if surge_time > 0.0 else 1
+
+func use_ability() -> void:
+	var held: String = backpack.held()
+	if paused or survival_dead or ability_wait > 0.0 or not ITEMS.ABILITIES.has(held):
+		return
+	body_model.play("surge")
+	if ITEMS.ABILITIES[held] == "STORM":
+		ability_wait = 14.0
+		for i in range(6):
+			var shot: Node3D = ARROW.fire(self, power(), Color(0.3, 0.75, 1.0), false)
+			var side := (i - 2.5) / 2.5
+			shot.velocity = shot.velocity.normalized().rotated(Vector3.UP, side * 0.55) * 34.0 + Vector3(0, 7.0 - absf(side) * 4.0, 0)
+			shot.seek = true
+		_set_status_message("CYAN STORM")
+	else:
+		ability_wait = 22.0
+		surge_time = 8.0
+		_set_health(health + 40.0)
+		_set_status_message("BLOOD SURGE  +40 HEALTH, DOUBLE DAMAGE")
+	wood_sound_play(0.35)
+	update_ability_button()
+
+func update_ability_button() -> void:
+	if not is_instance_valid(ability_button) or not is_instance_valid(backpack):
+		return
+	var held: String = backpack.held()
+	ability_button.visible = ITEMS.ABILITIES.has(held) and not backpack.is_open()
+	if ability_button.visible:
+		var name: String = ITEMS.ABILITIES[held]
+		ability_button.text = name if ability_wait <= 0.0 else "%s %d" % [name, ceili(ability_wait)]
+		ability_button.disabled = ability_wait > 0.0
+
+# A full set of one ore changes how you move.
+func apply_set_bonus() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(backpack):
+		return
+	var swift: bool = backpack.full_set("cyan")
+	player.walk_speed = 5.2 if swift else 4.2
+	player.sprint_speed = 9.0 if swift else 7.2
+	player.stamina_drain = 0.0 if swift else 28.0
+
 func _shoot(bow: String) -> void:
 	if next_shot > 0.0:
 		return
@@ -548,7 +665,7 @@ func _shoot(bow: String) -> void:
 	backpack.add("arrow", -1)
 	var stats: Array = ITEMS.BOWS[bow]
 	body_model.play("draw")
-	ARROW.fire(self, int(stats[0]), stats[1], false, float(stats[2]))
+	ARROW.fire(self, int(stats[0]) * power(), stats[1], false, float(stats[2]))
 	wood_sound_play(1.9)
 
 func wood_sound_play(pitch: float) -> void:
@@ -565,8 +682,9 @@ func _punch_tree(at: Vector3) -> void:
 	if Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length() > 4.0:
 		_set_status_message("GET CLOSER TO THE TREE")
 		return
-	var axe: bool = backpack.held() == "hatchet"
-	var amount := (3 if axe else 1) * int(DIFFICULTY.value("gather"))
+	var held: String = backpack.held()
+	var axe: bool = ITEMS.is_kind(held, "axe")
+	var amount := (3 if held == "hatchet" else (2 if axe else 1)) * int(DIFFICULTY.value("gather"))
 	var cost: float = DIFFICULTY.value("punch")
 	survival.give("timber", amount)
 	_chips(at)
@@ -680,6 +798,14 @@ func _set_status_message(message: String) -> void:
 		status_message_time = 4.0
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Mouse and keyboard: click to attack, Q for the ability.
+	if not mobile_controls:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			attacking = event.pressed and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+			if attacking:
+				attack()
+		elif event is InputEventKey and event.pressed and event.keycode == KEY_Q:
+			use_ability()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_I or event.keycode == KEY_TAB:
 			_toggle_inventory()
@@ -1003,7 +1129,7 @@ func _build_loot(chapter: int) -> void:
 		3:
 			list = [[Vector3(2.0, 0, -12.0), {"bandage": 2, "cloth": 2}], [Vector3(-13.0, 9.0, -150.0), {"scrap": 3, "hide": 2}], [Vector3(8.0, 19.0, -272.0), {"bandage": 2, "scrap": 2}]]
 		4:
-			list = [[Vector3(4.0, 0, 51.0), {"bandage": 3, "pickaxe": 1, "bow": 1, "arrow": 20}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
+			list = [[Vector3(4.0, 0, 51.0), {"bandage": 3, "pickaxe": 1, "sword": 1, "bow": 1, "arrow": 20}], [Vector3(-36.0, 0, 10.0), {"bandage": 1}]]
 	var flags: Dictionary = SaveManager.current_save.get("world_flags", {})
 	for i in range(list.size()):
 		var key := "loot_%d_%d" % [chapter, i]
@@ -1186,14 +1312,15 @@ func _gather(target: Node) -> void:
 		return
 	var tool: String = backpack.held()
 	var kind := str(target.get_meta("kind"))
-	if kind == "stone" and tool != "pickaxe":
+	if kind == "stone" and not ITEMS.is_kind(tool, "pickaxe"):
 		_set_status_message("TOO HARD. HOLD A PICKAXE")
 		return
 	uses = 0 if kind == "timber" and tool == "hatchet" else uses - 1
+	var iron := tool == "pickaxe"
 	target.set_meta("uses", uses)
 	match kind:
 		"food":
-			var meal := 12.0 if tool == "knife" else 8.0
+			var meal := 14.0 if tool == "knife" else (11.0 if tool == "stone_knife" else 8.0)
 			hunger = minf(100.0, hunger + meal)
 			_update_survival()
 			body_model.play("eat")
@@ -1211,7 +1338,7 @@ func _gather(target: Node) -> void:
 			_set_status_message("PICKED UP STONE  +1")
 		"stone":
 			backpack.add("stone", 1)
-			var lucky := uses == 0 or randf() < 0.3
+			var lucky := uses == 0 or randf() < (0.55 if iron else 0.25)
 			if lucky:
 				backpack.add("scrap", 1)
 			_set_status_message("+1 STONE  +1 SCRAP" if lucky else "+1 STONE")
@@ -1426,13 +1553,18 @@ func _damage(amount: float, reason_text: String) -> void:
 	if amount > 0.0:
 		if is_instance_valid(backpack):
 			var soak: float = backpack.armor()
-			if reason_text == "Fall damage" and backpack.worn().has("boots"):
+			if reason_text == "Fall damage" and backpack.worn_in("feet") != "":
 				soak += 0.3
 			amount *= (1.0 - soak) * DIFFICULTY.value("damage")
 		if is_instance_valid(body_model):
 			body_model.play("hurt")
 	health = maxf(0.0, health - amount)
 	_set_health(health)
+	if health <= 0.0 and not revived and backpack.full_set("red") and DIFFICULTY.mode() != "hardcore":
+		revived = true
+		_set_health(50.0)
+		_set_status_message("THE ORISHANITE REFUSES TO LET YOU DIE")
+		return
 	if health <= 0.0:
 		death_reason = reason_text
 		_survival_death()

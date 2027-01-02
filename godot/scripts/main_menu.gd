@@ -115,9 +115,10 @@ func _test_colossus() -> void:
 		SaveManager.new_game()
 		SaveManager.set_world_flag("difficulty", mode)
 		SaveManager.set_checkpoint(4, "The Colossus", "colossus_cave", Vector3.ZERO)
-		for item in {"pickaxe": 1, "bow": 1, "arrow": 30, "bandage": 3}.keys():
-			SaveManager.set_inventory_item(item, {"pickaxe": 1, "bow": 1, "arrow": 30, "bandage": 3}[item])
-		SaveManager.set_world_flag("hotbar", ["bow", "pickaxe", "", "", ""])
+		var kit := {"pickaxe": 1, "sword": 1, "bow": 1, "arrow": 30, "bandage": 3}
+		for item in kit:
+			SaveManager.set_inventory_item(item, kit[item])
+		SaveManager.set_world_flag("hotbar", ["bow", "sword", "pickaxe", "", ""])
 		_enter_game_with_loading())
 
 func _choose_mode(begin: Callable) -> void:

@@ -133,7 +133,7 @@ func _check(game: Node3D) -> bool:
 		game.backpack.select(0)
 		game.next_shot = 0.0
 		game.player.camera.rotation.x = 1.2
-		game._use_focused_object()
+		game.attack()
 		print("ARROWS USED ", arrows - game.backpack.count("arrow"))
 		good = good and arrows - game.backpack.count("arrow") == 1
 		game.backpack.add("cyanite", 20)
@@ -141,13 +141,43 @@ func _check(game: Node3D) -> bool:
 		game.backpack.add("scrap", 20)
 		game.backpack.add("timber", 20)
 		game.backpack.add("hide", 2)
-		for id in ["longbow", "cyan_bow", "cyan_blade", "red_blade", "cyan_plate", "red_mail"]:
+		# Craft every recipe once, render every icon, hold every tool and wear every piece.
+		var script: GDScript = load("res://scripts/items.gd")
+		for id in ["longbow", "cyan_bow"]:
 			game.backpack._craft(id)
 			good = game.backpack.count(id) == 1 and good
-		print("GEAR armor=%.2f slot=%s" % [game.backpack.armor(), game.backpack.slots[0]])
-		game.backpack.assign("cyan_blade", 0)
-		game.next_shot = 0.0
-		game._use_focused_object()
+		var made := 0
+		for id in script.RECIPES:
+			for part in script.RECIPES[id]:
+				game.backpack.add(part, script.RECIPES[id][part])
+			if game.backpack.count(id) == 0 or script.category(id) in ["material", "food"]:
+				var before: int = game.backpack.count(id)
+				game.backpack._craft(id)
+				made += int(game.backpack.count(id) > before)
+		for id in script.DATA:
+			good = script.picture(id) != null and good
+			if script.category(id) == "tool":
+				game.body_model.hold(id)
+				game.attack_wait = 0.0
+				game.body_model.attack(id)
+		print("CRAFTED ", made, " PICTURES ", script.pictures.size(), "/", script.DATA.size())
+		for prefix in ["cyan", "red"]:
+			for id in script.ARMOR:
+				if id.begins_with(prefix + "_") and not game.backpack.worn().has(id):
+					game.backpack._wear(id)
+			print("SET ", prefix, " ", game.backpack.full_set(prefix), " armor=%.2f" % game.backpack.armor())
+			good = game.backpack.full_set(prefix) and good
+		game.health = 5.0
+		game._damage(90.0, "test")
+		print("REVIVED ", game.health)
+		good = good and game.health == 50.0
+		for id in ["cyan_blade", "red_blade"]:
+			game.backpack.assign(id, 0)
+			game.backpack.select(0)
+			game.ability_wait = 0.0
+			game.use_ability()
+			game._land_attack(id)
+		print("ABILITIES surge=", game.power() == 2)
 		game.backpack.assign("pickaxe", 0)
 		game.health = 100.0
 		for i in range(2):
@@ -172,6 +202,7 @@ func _check(game: Node3D) -> bool:
 			root.get_node("SaveManager").set_world_flag("difficulty", mode)
 			game.health = 100.0
 			game.backpack.flags()["worn"] = []
+			game.surge_time = 0.0
 			game._damage(10.0, "test")
 			print("MODE ", mode, " damage ", 100.0 - game.health)
 		print("BOSS ", boss.state, " health bar ", boss.bar.value)

@@ -8,6 +8,7 @@ var energy := false
 var heals := 0.0
 var life := 4.0
 var stuck := false
+var seek := false
 
 static func fire(owner_game: Node3D, power: int, glow: Color, blast: bool, heal := 0.0) -> Node3D:
 	var camera: Camera3D = owner_game.player.camera
@@ -64,6 +65,11 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 6.0 * delta
 	var to := from + velocity * delta
 	var boss: Node3D = game.levels.boss if game.levels != null else null
+	if seek and boss != null and life < 3.75:
+		var goal: Vector3 = boss.weak_point()
+		if goal != Vector3.INF:
+			velocity = velocity.lerp((goal - from).normalized() * 40.0, minf(1.0, delta * 7.0))
+			to = from + velocity * delta
 	if boss != null and boss.projectile_hit(from, to, damage):
 		if heals > 0.0:
 			game._set_health(game.health + heals)

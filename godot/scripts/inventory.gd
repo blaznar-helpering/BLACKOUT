@@ -61,6 +61,20 @@ func armor() -> float:
 		total += float(ITEMS.ARMOR.get(id, 0.0))
 	return minf(total, 0.8)
 
+func worn_in(part: String) -> String:
+	for id in worn():
+		if ITEMS.slot(id) == part:
+			return id
+	return ""
+
+# All four pieces of one ore.
+func full_set(prefix: String) -> bool:
+	var pieces := 0
+	for id in worn():
+		if str(id).begins_with(prefix + "_"):
+			pieces += 1
+	return pieces == 4
+
 func held() -> String:
 	var id: String = slots[selected]
 	return id if id != "" and count(id) > 0 else ""
@@ -129,7 +143,8 @@ func select(index: int) -> void:
 		button.set_pressed_no_signal(i == selected)
 		_fill(button, slots[i])
 	if crosshair != null:
-		crosshair.visible = ITEMS.BOWS.has(held()) or held() == "cyan_blade"
+		crosshair.visible = held() != ""
+	game.update_ability_button()
 	if is_instance_valid(game.body_model):
 		game.body_model.hold(held())
 
@@ -205,11 +220,15 @@ func _build_window() -> void:
 	armor_row = HBoxContainer.new()
 	armor_row.add_theme_constant_override("separation", 8)
 	bottom.add_child(armor_row)
-	for id in ITEMS.ARMOR:
+	# One space for each part of the body.
+	for part in ["head", "chest", "hands", "feet"]:
 		var button := _slot_button(64.0)
 		button.pressed.connect(func() -> void:
-			focus = id
-			refresh())
+			var id := worn_in(part)
+			if id != "":
+				focus = id
+				tab = 2
+				refresh())
 		armor_row.add_child(button)
 	window.hide()
 
@@ -250,6 +269,7 @@ func refresh() -> void:
 	var crafting: bool = TABS[tab][1] == "craft"
 	for i in range(maxi(24, list.size())):
 		var button := _slot_button(94.0)
+		button.mouse_filter = Control.MOUSE_FILTER_PASS
 		var id: String = list[i] if i < list.size() else ""
 		_fill(button, id, not crafting)
 		if crafting and id != "":
@@ -261,13 +281,18 @@ func refresh() -> void:
 				focus = id
 				refresh())
 		grid.add_child(button)
-	var pieces: Array = ITEMS.ARMOR.keys()
-	for i in range(pieces.size()):
+	var parts := ["head", "chest", "hands", "feet"]
+	for i in range(parts.size()):
 		var button: Button = armor_row.get_child(i)
-		var id: String = pieces[i]
-		_fill(button, id, false)
-		button.get_node("Icon").modulate.a = 1.0 if worn().has(id) else 0.18
-	armor_label.text = "ARMOR  %d%%\nHEALTH  %d%%" % [roundi(armor() * 100.0), int(game.health)]
+		_fill(button, worn_in(parts[i]), false)
+		button.text = parts[i].to_upper() if worn_in(parts[i]) == "" else ""
+		button.add_theme_font_size_override("font_size", 13)
+	var bonus := ""
+	if full_set("cyan"):
+		bonus = "   SWIFT SET"
+	elif full_set("red"):
+		bonus = "   UNDYING SET"
+	armor_label.text = "ARMOR  %d%%%s\nHEALTH  %d%%" % [roundi(armor() * 100.0), bonus, int(game.health)]
 	_show_detail(crafting)
 
 func _label(text: String, size := 18, color := Color(0.82, 0.86, 0.86)) -> void:
@@ -344,10 +369,11 @@ func _wear(id: String) -> void:
 	if list.has(id):
 		list.erase(id)
 	else:
-		if ITEMS.BODY_ARMOR.has(id):
-			for other in ITEMS.BODY_ARMOR:
+		for other in list.duplicate():
+			if ITEMS.slot(other) == ITEMS.slot(id):
 				list.erase(other)
 		list.append(id)
 	SaveManager.set_world_flag("worn", list)
 	game.body_model.dress(list)
+	game.apply_set_bonus()
 	refresh()

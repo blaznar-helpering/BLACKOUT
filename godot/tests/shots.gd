@@ -151,19 +151,29 @@ func _run() -> void:
 			await _wait(5.0)
 			await _shot(game, "28_dead", boss.position + Vector3(0, 0.1, 27), 0.0, 0.15)
 			await _shot(game, "29_spoils", boss.position + Vector3(0, 0.1, 30), 0.0, -0.05)
-			for id in ["cyan_blade", "red_mail"]:
-				game.backpack.add(id, 1)
+			var script: GDScript = load("res://scripts/items.gd")
+			for id in script.DATA:
+				if game.backpack.count(id) == 0:
+					game.backpack.add(id, 1)
+			for id in ["cyan_helmet", "cyan_plate", "cyan_gauntlets", "cyan_boots"]:
+				game.backpack._wear(id)
 			game.backpack.assign("cyan_blade", 0)
 			game.backpack.select(0)
-			game._use_focused_object()
-			await _wait(0.15)
+			game.attack()
+			await _wait(0.25)
 			root.get_texture().get_image().save_png("res://../shots/30_blast.png")
+			for id in ["stone_axe", "hatchet", "stone_sword", "sword", "red_blade", "red_bow"]:
+				game.backpack.assign(id, 0)
+				game.backpack.select(0)
+				await _wait(1.0)
+				root.get_texture().get_image().save_png("res://../shots/held_%s.png" % id)
 			game._toggle_inventory()
-			game.backpack.tab = 5
-			game.backpack.focus = "cyan_blade"
-			game.backpack.refresh()
-			await _wait(1.0)
-			root.get_texture().get_image().save_png("res://../shots/31_craft.png")
+			for page in [["31a_tools", 1, "sword"], ["31b_armor", 2, "cyan_plate"], ["31c_food", 3, "cooked_fish"], ["31d_materials", 4, "orishanite"]]:
+				game.backpack.tab = page[1]
+				game.backpack.focus = page[2]
+				game.backpack.refresh()
+				await _wait(1.0)
+				root.get_texture().get_image().save_png("res://../shots/%s.png" % page[0])
 			game._toggle_inventory()
 			change_scene_to_file("res://scenes/main_menu.tscn")
 			await _wait(2.0)
