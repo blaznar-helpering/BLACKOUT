@@ -75,7 +75,7 @@ func setup(owner_game: Node3D, owner_level: Node3D) -> void:
 			var pole: Vector3 = [Vector3(side, 0.5, -0.8), Vector3(side, -0.3, -0.5), Vector3(side, -0.5, -0.7), Vector3(side, -0.6, -0.4)][pair]
 			var arm := _arm(shoulder, length, length, radius, pole, flesh, crust, pair * 2 + i)
 			arm["side"] = side
-			arm["rest"] = Vector3(side * [10.5, 11.0, 9.0, 5.8][pair], [20.5, 12.0, 8.0, 4.8][pair], [3.0, 4.5, 5.0, 4.5][pair])
+			arm["rest"] = Vector3(side * [12.0, 11.0, 9.0, 5.8][pair], [22.0, 11.5, 8.0, 4.8][pair], [5.0, 4.5, 5.0, 4.5][pair])
 			arm["folded"] = Vector3(-side * 1.2, SHOULDER_Y[pair] - 1.5, [3.6, 4.2, 3.8, 3.0][pair])
 			arms.append(arm)
 	for i in range(2):
@@ -292,6 +292,7 @@ func _add_wrist_target(arm: Dictionary, index: int) -> void:
 	solid.add_child(label)
 	add_child(solid)
 	solid.position = Vector3(0, -30, 0)
+	solid.hide()
 	arm["wrist"] = solid
 
 func _build_effects() -> void:
@@ -685,6 +686,7 @@ func _die() -> void:
 	planted = [0.0, 0.0]
 	for arm in goliath:
 		(arm["wrist"] as Node3D).position.y = -30.0
+		(arm["wrist"] as Node3D).hide()
 	shadow.hide()
 	ring.hide()
 	rock.hide()
@@ -992,6 +994,7 @@ func _animate_goliath(delta: float) -> void:
 		var goal: Vector3 = body.transform.affine_inverse() * to_local(spot)
 		_reach(arm, goal, curl)
 		var wrist: Node3D = arm["wrist"]
+		wrist.visible = phase >= 2 and planted[i] > 0.0 and hand_health[i] > 0
 		if phase >= 2 and planted[i] > 0.0 and hand_health[i] > 0:
 			wrist.global_position = (arm["hand"] as Node3D).global_position + Vector3(0, 0.5, 0)
 		else:

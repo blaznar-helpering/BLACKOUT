@@ -218,19 +218,25 @@ func hold(id: String) -> void:
 			_rod(tool, 0.014, 1.2, Vector3(0, 0.25, 0), wood)
 			_tube_cone(tool, 0.035, 0.17, Vector3(0, 0.93, 0), steel)
 		"bow", "longbow", "cyan_bow", "red_bow":
-			tool.rotation.x = 0.0
+			# Stand it upright in the fist: a smooth curve with the string across its tips.
+			tool.rotation = Vector3(0.0, 0.0, 0.35)
 			var limb := wood
 			if id == "cyan_bow" or id == "red_bow":
 				var tint := Color(0.1, 0.45, 0.95) if id == "cyan_bow" else Color(0.85, 0.05, 0.1)
 				limb = _mat(tint, 0.25)
 				limb.emission_enabled = true
 				limb.emission = tint * 0.6
-			var reach := 0.2 if id == "bow" else 0.27
-			_rod(tool, 0.016, 0.16, Vector3(0, 0.02, 0), limb)
-			for side in [-1.0, 1.0]:
-				var arc := _rod(tool, 0.012, reach, Vector3(0, 0.02 + side * (0.07 + reach * 0.47), 0.03), limb)
-				arc.rotation.x = side * 0.3
-			_rod(tool, 0.002, reach * 2.0 + 0.1, Vector3(0, 0.02, 0.09), steel)
+			var half := 0.26 if id == "bow" else 0.34
+			var points: Array[Vector3] = []
+			for i in range(9):
+				var s := (i - 4) / 4.0
+				points.append(Vector3(0, 0.04 + s * half, s * s * 0.11 - 0.02))
+			for i in range(8):
+				var from := points[i]
+				var to := points[i + 1]
+				var piece := _rod(tool, 0.017 - absf(i - 3.5) * 0.002, from.distance_to(to) * 1.15, (from + to) * 0.5, limb)
+				piece.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
+			_rod(tool, 0.0025, half * 2.0, Vector3(0, 0.04, 0.09), steel)
 		"cyan_blade", "red_blade":
 			var tint := Color(0.1, 0.45, 0.95) if id == "cyan_blade" else Color(0.85, 0.05, 0.1)
 			var edge := _mat(tint, 0.15)
