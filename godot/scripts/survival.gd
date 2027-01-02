@@ -28,17 +28,6 @@ func setup(owner_game: Node3D) -> void:
 	info.position = Vector2(420, 18)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(info)
-	var bag := Button.new()
-	bag.text = "BAG"
-	bag.anchor_left = 1.0
-	bag.anchor_right = 1.0
-	bag.offset_left = -150
-	bag.offset_right = -18
-	bag.offset_top = 186
-	bag.offset_bottom = 230
-	bag.add_to_group("touch_ui")
-	bag.pressed.connect(open_bag)
-	layer.add_child(bag)
 	# The pond sits beside the trail near the start.
 	var pond: StaticBody3D = game._make_resource("pond", "POND - DRINK OR FISH", Vector3(-5.0, 0.05, -28.0), Vector3(3.6, 0.3, 3.6), Color(0.05, 0.16, 0.24), 999, 1.0)
 	pond.add_to_group("pond")
@@ -81,7 +70,10 @@ func _process(delta: float) -> void:
 			current = move_toward(current, target, delta * 0.2)
 			sky_material.set_meta("night", current)
 			sky_material.set_shader_parameter("night", snappedf(current, 0.1))
-		sky_env.ambient_light_energy = lerpf(sky_env.ambient_light_energy, 0.55 if is_night() else 1.5, delta * 0.5)
+		sky_env.ambient_light_energy = lerpf(sky_env.ambient_light_energy, 0.4 if is_night() else 0.95, delta * 0.5)
+		var sun: DirectionalLight3D = game.moon
+		sun.light_energy = lerpf(1.35, 0.35, current)
+		sun.light_color = Color(1.0, 0.88, 0.66).lerp(Color(0.5, 0.62, 0.85), current)
 	info.text = ("NIGHT - %s" % ("WARM" if warm else "FREEZING! FIND FIRE OR SHELTER")) if is_night() else "DAY"
 	if fishing > 0:
 		fish_timer -= delta
@@ -103,6 +95,13 @@ func _process(delta: float) -> void:
 			game._set_status_message("YOUR TORCH BURNED OUT")
 
 func use_pond() -> void:
+	if fishing == 0 and game.backpack.held() == "spear":
+		if randf() < 0.5:
+			give("raw_fish", 1)
+			game._set_status_message("SPEARED A FISH!")
+		else:
+			game._set_status_message("MISSED. TRY AGAIN")
+		return
 	if fishing == 2:
 		fishing = 0
 		give("raw_fish", 1)
@@ -176,16 +175,21 @@ func use(target: Node) -> void:
 			_open("CAMPFIRE", [
 				["Cook fish (%d raw)" % count("raw_fish"), _convert.bind("raw_fish", "cooked_fish")],
 				["Cook meat (%d raw)" % count("raw_meat"), _convert.bind("raw_meat", "cooked_meat")],
-				["Boil water", _boil]])
+				["Boil water", _boil],
+				["Light a torch (2 timber)", _light_torch]])
 		"bed":
-			_open("SHELTER", [["Sleep until morning", _sleep]])
+			_open("SHELTER", [["Sleep until morning", _sleep], ["Light a torch (2 timber)", _light_torch]])
 		"trap":
 			if clock < float(target.get_meta("ready_at")):
 				game._set_status_message("THE TRAP IS STILL EMPTY")
 			else:
 				target.set_meta("ready_at", clock + 90.0)
 				give("raw_meat", 1)
-				game._set_status_message("TRAP CAUGHT SOMETHING  +1 MEAT")
+				if game.backpack.held() == "knife":
+					give("hide", 1)
+					game._set_status_message("TRAP CAUGHT SOMETHING  +1 MEAT  +1 HIDE")
+				else:
+					game._set_status_message("+1 MEAT. HOLD A KNIFE TO TAKE THE HIDE TOO")
 
 func _convert(raw: String, cooked: String) -> void:
 	if count(raw) <= 0:
@@ -216,27 +220,8 @@ func _sleep() -> void:
 	game._set_status_message("YOU SLEPT. HEALTH RESTORED. GAME SAVED")
 
 func open_bag() -> void:
-	if game.paused or game.survival_dead:
-		return
-	var rows: Array = []
-	if count("fishing_rod") == 0:
-		rows.append(["Make fishing rod (3 timber)", _craft.bind("fishing_rod", 3)])
-	if torch_left <= 0.0:
-		rows.append(["Light a torch (2 timber)", _light_torch])
-	for item in NAMES:
-		if count(item) > 0:
-			var verb := "Drink" if item == "boiled_water" else "Eat"
-			rows.append(["%s %s (%d)" % [verb, str(NAMES[item]).to_lower(), count(item)], _consume.bind(item)])
-	_open("BAG  |  Timber: %d" % count("timber"), rows)
-
-func _craft(item: String, cost: int) -> void:
-	if count("timber") < cost:
-		game._set_status_message("NOT ENOUGH TIMBER")
-		return
-	give("timber", -cost)
-	give(item, 1)
-	close()
-	game._set_status_message("FISHING ROD MADE. GO TO THE POND")
+	if not game.backpack.is_open():
+		game._toggle_inventory()
 
 func _light_torch() -> void:
 	if count("timber") < 2:
@@ -248,22 +233,6 @@ func _light_torch() -> void:
 	torch.omni_range = 11.0
 	add_child(torch)
 	torch_left = 120.0
-	close()
-
-func _consume(item: String) -> void:
-	give(item, -1)
-	match item:
-		"boiled_water":
-			game.hydration = minf(100.0, game.hydration + 30.0)
-		"cooked_fish":
-			game.hunger = minf(100.0, game.hunger + 40.0)
-		"cooked_meat":
-			game.hunger = minf(100.0, game.hunger + 35.0)
-		_:
-			game.hunger = minf(100.0, game.hunger + 10.0)
-			if randf() < 0.5:
-				game._damage(10.0, "Food poisoning")
-	game._update_survival()
 	close()
 
 func _open(title: String, rows: Array) -> void:

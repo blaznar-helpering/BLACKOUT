@@ -14,6 +14,20 @@ var was_on_floor := true
 var thud: AudioStreamPlayer
 var footstep: AudioStreamPlayer
 var last_stride := 0
+var hands: Array[Skeleton3D] = []
+var curl := [0.25, 0.25]
+var clip := ""
+var clip_time := 0.0
+var idle_time := 0.0
+var shake := 0.0
+var holding := ""
+var tool_root: Node3D
+var armor_parts: Array[Node3D] = []
+var left_punch := false
+var clock := 0.0
+var land := 0.0
+
+const CLIPS := {"swing": 0.55, "mine": 0.7, "jab": 0.42, "slash": 0.4, "punch": 0.38, "grab": 0.6, "eat": 1.1, "craft": 1.2, "heal": 1.3, "hurt": 0.4, "equip": 0.35, "cast": 0.8, "check": 2.2}
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -60,6 +74,9 @@ func _ready() -> void:
 		arm.add_child(hand)
 		_apply_skin(hand, hand_skin)
 		arms.append(arm)
+		var found := hand.find_children("*", "Skeleton3D", true, false)
+		if not found.is_empty():
+			hands.append(found[0] as Skeleton3D)
 	thud = AudioStreamPlayer.new()
 	thud.stream = _thud_sound()
 	add_child(thud)
@@ -67,6 +84,11 @@ func _ready() -> void:
 	footstep.stream = preload("res://scripts/sound.gd").step()
 	footstep.volume_db = -6.0
 	add_child(footstep)
+	tool_root = Node3D.new()
+	tool_root.position = Vector3(-0.015, -0.005, -0.085)
+	arms[1].add_child(tool_root)
+	dress(SaveManager.current_save.get("world_flags", {}).get("worn", []))
+	curl_hands()
 
 func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -131,30 +153,257 @@ func _thud_sound() -> AudioStreamWAV:
 	wav.data = data
 	return wav
 
+func play(name: String) -> void:
+	clip = name
+	clip_time = 0.0
+	idle_time = 0.0
+
+# The animation for "use", picked from whatever is in the right hand.
+func use_animation(empty_target: bool) -> void:
+	match holding:
+		"hatchet", "hammer":
+			play("swing")
+		"pickaxe":
+			play("mine")
+		"spear":
+			play("jab")
+		"knife":
+			play("slash")
+		"fishing_rod":
+			play("cast")
+		_:
+			if empty_target:
+				left_punch = not left_punch
+				play("punch")
+			else:
+				play("grab")
+
 func swing_hands() -> void:
-	swing = 1.0
+	use_animation(false)
+
+func hold(id: String) -> void:
+	if id == holding or tool_root == null:
+		return
+	holding = id
+	for child in tool_root.get_children():
+		child.queue_free()
+	var wood := _mat(Color(0.34, 0.22, 0.12), 0.85)
+	var steel := _mat(Color(0.5, 0.54, 0.57), 0.35)
+	var tool := Node3D.new()
+	tool.rotation.x = -0.35
+	tool_root.add_child(tool)
+	match id:
+		"hatchet":
+			_rod(tool, 0.016, 0.4, Vector3(0, 0.1, 0), wood)
+			_box(tool, Vector3(0.025, 0.09, 0.13), Vector3(0, 0.27, -0.065), steel)
+			_box(tool, Vector3(0.008, 0.13, 0.03), Vector3(0, 0.27, -0.14), steel)
+		"pickaxe":
+			_rod(tool, 0.017, 0.5, Vector3(0, 0.13, 0), wood)
+			for side in [-1.0, 1.0]:
+				var point := _tube_cone(tool, 0.026, 0.24, Vector3(0, 0.37, side * 0.11), steel)
+				point.rotation.x = side * (PI * 0.5 + 0.25)
+		"hammer":
+			_rod(tool, 0.017, 0.36, Vector3(0, 0.08, 0), wood)
+			_box(tool, Vector3(0.07, 0.07, 0.18), Vector3(0, 0.26, -0.02), steel)
+		"knife":
+			_rod(tool, 0.018, 0.11, Vector3(0, 0.0, 0), wood)
+			_box(tool, Vector3(0.06, 0.012, 0.03), Vector3(0, 0.06, 0), steel)
+			_box(tool, Vector3(0.008, 0.19, 0.034), Vector3(0, 0.16, 0), steel)
+		"spear":
+			tool.rotation.x = -1.25
+			_rod(tool, 0.014, 1.2, Vector3(0, 0.25, 0), wood)
+			_tube_cone(tool, 0.035, 0.17, Vector3(0, 0.93, 0), steel)
+		"fishing_rod":
+			tool.rotation.x = -0.9
+			_rod(tool, 0.01, 1.3, Vector3(0, 0.55, 0), wood)
+			_rod(tool, 0.002, 0.6, Vector3(0, 0.9, 0), steel)
+		_:
+			tool.queue_free()
+	play("equip")
+
+func _rod(parent: Node3D, radius: float, length: float, pos: Vector3, material: Material) -> MeshInstance3D:
+	var shape := CylinderMesh.new()
+	shape.top_radius = radius * 0.85
+	shape.bottom_radius = radius
+	shape.height = length
+	shape.radial_segments = 8
+	return _mesh(parent, shape, pos, material)
+
+func _tube_cone(parent: Node3D, radius: float, length: float, pos: Vector3, material: Material) -> MeshInstance3D:
+	var shape := CylinderMesh.new()
+	shape.top_radius = 0.0
+	shape.bottom_radius = radius
+	shape.height = length
+	shape.radial_segments = 6
+	return _mesh(parent, shape, pos, material)
+
+# Armor shows on the body as it is put on.
+func dress(list: Array) -> void:
+	for part in armor_parts:
+		part.queue_free()
+	armor_parts.clear()
+	var plate := _mat(Color(0.28, 0.31, 0.33), 0.35)
+	var leather := _mat(Color(0.2, 0.12, 0.07), 0.7)
+	if list.has("vest"):
+		armor_parts.append(_box(self, Vector3(0.36, 0.34, 0.07), Vector3(0, 1.09, 0.17), leather))
+		for i in range(3):
+			armor_parts.append(_box(self, Vector3(0.3, 0.07, 0.03), Vector3(0, 0.99 + i * 0.1, 0.125), plate))
+	if list.has("gauntlets"):
+		for arm in arms:
+			var guard := _rod(arm, 0.062, 0.17, Vector3(0, 0, 0.15), leather)
+			guard.rotation.x = PI * 0.5
+			armor_parts.append(guard)
+			armor_parts.append(_box(arm, Vector3(0.07, 0.025, 0.15), Vector3(0, 0.062, 0.14), plate))
+	if list.has("boots"):
+		for knee in knees:
+			armor_parts.append(_box(knee, Vector3(0.17, 0.13, 0.23), Vector3(0, -0.35, -0.03), leather))
+
+func curl_hands() -> void:
+	for h in range(hands.size()):
+		var skeleton := hands[h]
+		var mirror := -1.0 if h == 0 else 1.0
+		var amount: float = curl[h]
+		for i in range(skeleton.get_bone_count()):
+			var bone := skeleton.get_bone_name(i)
+			if bone.contains("Tip") or bone.contains("Metacarpal") or bone.contains("Wrist") or bone.contains("Palm"):
+				continue
+			var angle := amount * (0.5 if bone.begins_with("Thumb") else 1.25)
+			var rest := skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(i, rest * Quaternion(Vector3(0, 0, 1), angle * mirror))
+
+# Goes 0 -> 1 -> 0 between the two times.
+func _pulse(t: float, start: float, end: float) -> float:
+	return sin(clampf((t - start) / (end - start), 0.0, 1.0) * PI)
 
 func _physics_process(delta: float) -> void:
+	clock += delta
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var grounded := player.is_on_floor()
 	if grounded and speed > 0.4:
 		walk += delta * speed * 2.0
+		idle_time = 0.0
+	else:
+		idle_time += delta
 	var amount := minf(speed / 4.0, 1.0)
+	var sprint := clampf((speed - 4.6) / 2.0, 0.0, 1.0)
 	var stride := int(walk / PI)
 	if stride != last_stride and grounded and speed > 0.4:
 		last_stride = stride
 		footstep.pitch_scale = randf_range(0.85, 1.15)
 		footstep.play()
 	var step := sin(walk) * amount
-	swing = maxf(0.0, swing - delta * 3.0)
+	if grounded and not was_on_floor:
+		thud.play()
+		land = 1.0
+	was_on_floor = grounded
+	land = maxf(0.0, land - delta * 3.5)
+	# Standing still long enough, check the wrist or flex the fingers.
+	if clip == "" and idle_time > 9.0 and holding == "":
+		play("check")
+	var t := 0.0
+	if clip != "":
+		clip_time += delta
+		t = clip_time / float(CLIPS[clip])
+		if t >= 1.0:
+			clip = ""
+			t = 0.0
+	var pos := [Vector3(-0.31, -0.33, -0.44), Vector3(0.31, -0.33, -0.44)]
+	var rot := [Vector3(0.3, -0.24, 0.0), Vector3(0.3, 0.24, 0.0)]
+	var grip := [0.22, 0.22]
+	var breathe := sin(clock * 1.7) * 0.008
+	for i in range(2):
+		var side := -1.0 if i == 0 else 1.0
+		pos[i] += Vector3(0, breathe - land * 0.07, 0)
+		# Walking sway, then a pumping run.
+		pos[i] += Vector3(cos(walk) * 0.012 * amount, absf(step) * 0.018, -step * side * lerpf(0.035, 0.15, sprint))
+		pos[i] += Vector3(-side * 0.04, 0.02, 0.06) * sprint
+		rot[i] += Vector3(step * side * 0.45 * sprint, 0, 0)
+		grip[i] += 0.65 * sprint
+		if not grounded:
+			pos[i] += Vector3(side * 0.08, 0.09, -0.02)
+			rot[i] += Vector3(0.35, 0, side * 0.3)
+			grip[i] = 0.05
+	if holding != "":
+		pos[1] += Vector3(-0.04, 0.03, 0.02)
+		rot[1] += Vector3(0.1, -0.1, -0.35)
+		grip[1] = 1.0
+	match clip:
+		"swing", "mine":
+			var lift := _pulse(t, 0.0, 0.75)
+			var strike := _pulse(t, 0.42, 1.0)
+			rot[1] += Vector3(lift * 1.0 - strike * 1.5, lift * 0.2, 0)
+			pos[1] += Vector3(-strike * 0.12, lift * 0.17 - strike * 0.08, -strike * 0.14)
+			if clip == "mine":
+				pos[0] += Vector3(0.2, lift * 0.14 - strike * 0.1, -0.05) * maxf(lift, strike)
+				rot[0].x += lift * 0.8 - strike * 1.1
+				grip[0] = 0.9
+		"jab":
+			var pull := _pulse(t, 0.0, 0.45)
+			var thrust := _pulse(t, 0.25, 1.0)
+			pos[1] += Vector3(-thrust * 0.16, thrust * 0.05, pull * 0.14 - thrust * 0.32)
+			rot[1].x -= thrust * 0.25
+		"slash":
+			var sweep := smoothstep(0.15, 0.7, t)
+			var out := _pulse(t, 0.0, 1.0)
+			pos[1] += Vector3(lerpf(0.12, -0.45, sweep) * out, out * 0.08, -out * 0.1)
+			rot[1] += Vector3(0, lerpf(-0.6, 1.1, sweep) * out, -out * 0.9)
+		"punch":
+			var i := 0 if left_punch else 1
+			var hit := _pulse(t, 0.0, 1.0)
+			pos[i] += Vector3((0.2 if i == 0 else -0.2) * hit, hit * 0.11, -hit * 0.28)
+			grip[i] = 1.15
+		"grab":
+			var reach := _pulse(t, 0.0, 1.0)
+			pos[1] += Vector3(-reach * 0.17, reach * 0.08, -reach * 0.3)
+			rot[1] += Vector3(-reach * 0.4, 0, reach * 0.4)
+			grip[1] = lerpf(0.0, 1.0, smoothstep(0.35, 0.65, t))
+		"eat":
+			var up := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.8, 1.0, t))
+			pos[1] = pos[1].lerp(Vector3(0.07, -0.17 + sin(clock * 14.0) * 0.012, -0.24), up)
+			rot[1] += Vector3(0.9, 0.5, 0) * up
+			grip[1] = maxf(grip[1], 0.75 * up)
+		"craft":
+			var join := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t))
+			for i in range(2):
+				var side := -1.0 if i == 0 else 1.0
+				var tap := sin(clock * 16.0 + i * PI) * 0.045 * join
+				pos[i] = pos[i].lerp(Vector3(side * 0.12, -0.25, -0.46), join) + Vector3(0, tap, 0)
+				grip[i] = lerpf(grip[i], 0.6 + tap * 6.0, join)
+		"heal":
+			var up := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t))
+			pos[0] = pos[0].lerp(Vector3(-0.08, -0.24, -0.42), up)
+			rot[0] += Vector3(0.2, -0.9, 0) * up
+			pos[1] = pos[1].lerp(Vector3(0.02 + cos(clock * 11.0) * 0.08, -0.22 + sin(clock * 11.0) * 0.05, -0.42), up)
+			grip[0] = maxf(grip[0], 0.9 * up)
+		"hurt":
+			var flinch := _pulse(t, 0.0, 1.0)
+			for i in range(2):
+				var side := -1.0 if i == 0 else 1.0
+				pos[i] += Vector3(-side * 0.1, 0.13, 0.05) * flinch
+				rot[i].x += 0.7 * flinch
+				grip[i] = 0.05
+		"equip":
+			pos[1].y -= (1.0 - t) * 0.28
+			rot[1].x -= (1.0 - t) * 0.9
+		"cast":
+			var back := _pulse(t, 0.0, 0.6)
+			var flick := _pulse(t, 0.45, 1.0)
+			rot[1].x += back * 0.9 - flick * 0.7
+			pos[1] += Vector3(0, back * 0.12, back * 0.08 - flick * 0.15)
+		"check":
+			var up := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t))
+			pos[0] = pos[0].lerp(Vector3(-0.1, -0.2, -0.38), up)
+			rot[0] += Vector3(0.5, -0.8, sin(t * TAU) * 0.8) * up
+			grip[0] += (0.5 + sin(clock * 5.0) * 0.5) * up
 	for i in range(2):
 		var direction := 1.0 if i == 0 else -1.0
 		hips[i].rotation.x = step * 0.5 * direction
 		knees[i].rotation.x = -maxf(0.0, cos(walk) * direction) * 0.7 * amount
-		arms[i].position.z = -0.44 + step * 0.035 * direction
-		arms[i].rotation.x = 0.3 + (sin(swing * PI) * 0.8 if i == 1 else 0.0)
+		var weight := 1.0 - exp(-delta * 22.0)
+		arms[i].position = arms[i].position.lerp(pos[i], weight)
+		arms[i].rotation = arms[i].rotation.lerp(rot[i], weight)
+		curl[i] = lerpf(curl[i], grip[i], weight)
+	curl_hands()
+	shake = maxf(0.0, shake - delta * 0.6)
 	var camera := player.get_node("Camera3D") as Camera3D
-	camera.v_offset = absf(sin(walk)) * 0.045 * amount
-	if grounded and not was_on_floor:
-		thud.play()
-	was_on_floor = grounded
+	camera.v_offset = absf(sin(walk)) * lerpf(0.045, 0.075, sprint) * amount - land * 0.08 + randf_range(-0.12, 0.12) * shake

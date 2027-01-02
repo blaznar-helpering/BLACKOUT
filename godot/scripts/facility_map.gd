@@ -105,7 +105,6 @@ func _build_central_spine() -> void:
 		_box(self, "SpineCeiling_%d" % i, Vector3(8.0, 0.25, 15.0), Vector3(0, 4.75, middle), dark_metal)
 	# One 3 m opening per room, plus a closed end wall.
 	var wall_sections := [[36.0, 30.5], [27.5, 12.5], [9.5, -7.5], [-10.5, -25.5], [-28.5, -43.5], [-46.5, -65.5], [-68.5, -83.5], [-86.5, -101.5], [-104.5, -119.5], [-122.5, -137.5], [-140.5, -155.5], [-158.5, -170.5]]
-	_box(self, "SpineEndWall", Vector3(8.0, 5.0, 0.3), Vector3(0, 2.3, -170.8), concrete, true)
 	for section in wall_sections:
 		var middle: float = (float(section[0]) + float(section[1])) * 0.5
 		var length: float = absf(float(section[0]) - float(section[1]))
@@ -154,7 +153,7 @@ func _build_side_wings() -> void:
 		var room_light := OmniLight3D.new()
 		room_light.position = Vector3(float(room[0]), 3.9, float(room[1]))
 		room_light.light_color = Color(0.75, 0.72, 0.65)
-		room_light.light_energy = 1.15 * brightness
+		room_light.light_energy = 0.55 * brightness
 		room_light.omni_range = 12.0
 		add_child(room_light)
 
@@ -286,7 +285,7 @@ func _build_lighting() -> void:
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0, 3.9, light_positions[i])
 		lamp.light_color = Color(0.82, 0.85, 0.9)
-		lamp.light_energy = 0.58 * brightness
+		lamp.light_energy = 0.42 * brightness
 		lamp.omni_range = 9.0
 		lamp.shadow_enabled = false
 		add_child(lamp)

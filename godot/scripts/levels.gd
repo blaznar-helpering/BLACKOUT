@@ -16,7 +16,6 @@ const PATH := [
 var game: Node3D
 var chapter := 3
 var samples: Array = []
-var shake := 0.0
 var rumble: AudioStreamPlayer
 var boss: Node3D
 var stone: Material
@@ -65,18 +64,14 @@ func _build_rumble() -> void:
 	add_child(rumble)
 
 func quake(strength: float) -> void:
-	shake = strength
+	if is_instance_valid(game.body_model):
+		game.body_model.shake = strength
 	rumble.play()
 	if game.mobile_controls:
 		Input.vibrate_handheld(int(strength * 500.0))
 
-func _process(delta: float) -> void:
-	if game == null or not is_instance_valid(game.player):
-		return
-	var camera: Camera3D = game.player.camera
-	shake = maxf(0.0, shake - delta * 0.6)
-	camera.v_offset = randf_range(-0.12, 0.12) * shake
-	if is_instance_valid(game.objective_label):
+func _process(_delta: float) -> void:
+	if game != null and is_instance_valid(game.objective_label):
 		game.objective_label.text = objective_text()
 
 # ---------- shared pieces ----------

@@ -779,4 +779,4 @@ func _process(delta: float) -> void:
 	var night: float = float(sky_material.get_meta("night", 0.0))
 	mountain_material.set_shader_parameter("night", night)
 	var environment: Environment = game.night_environment
-	environment.fog_light_color = Color(0.2, 0.25, 0.29).lerp(Color(0.025, 0.035, 0.055), night)
+	environment.fog_light_color = Color(0.52, 0.55, 0.55).lerp(Color(0.025, 0.035, 0.055), night)
