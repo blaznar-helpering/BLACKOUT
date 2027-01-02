@@ -72,7 +72,7 @@ func setup(owner_game: Node3D, owner_level: Node3D) -> void:
 			var pole: Vector3 = [Vector3(side, 0.5, -0.8), Vector3(side, -0.3, -0.5), Vector3(side, -0.5, -0.7), Vector3(side, -0.6, -0.4)][pair]
 			var arm := _arm(shoulder, length, length, radius, pole, flesh, crusted, pair * 2 + i)
 			arm["side"] = side
-			arm["rest"] = Vector3(side * [9.0, 10.5, 6.5, 4.0][pair], [16.5, 11.5, 7.5, 6.2][pair], [3.0, 4.5, 5.0, 4.2][pair])
+			arm["rest"] = Vector3(side * [10.5, 11.0, 9.0, 5.8][pair], [20.5, 12.0, 8.0, 4.8][pair], [3.0, 4.5, 5.0, 4.5][pair])
 			arm["folded"] = Vector3(-side * 1.2, SHOULDER_Y[pair] - 1.5, [3.6, 4.2, 3.8, 3.0][pair])
 			arms.append(arm)
 	for i in range(2):
@@ -93,6 +93,13 @@ func setup(owner_game: Node3D, owner_level: Node3D) -> void:
 	shape.position.y = 9.0
 	hard.add_child(shape)
 	add_child(hard)
+	# A cold fill light so its shape reads against the dark rock.
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0, 13.0, 12.0)
+	fill.light_color = Color(0.7, 0.75, 0.9)
+	fill.light_energy = 1.1
+	fill.omni_range = 22.0
+	add_child(fill)
 	_build_effects()
 	_build_hud()
 	_build_traps()
@@ -845,7 +852,7 @@ func _animate_goliath(delta: float) -> void:
 		var goal: Vector3 = body.transform.affine_inverse() * to_local(spot)
 		_reach(arm, goal, curl)
 		var wrist: Node3D = arm["wrist"]
-		if planted[i] > 0.0 and hand_health[i] > 0:
+		if phase >= 2 and planted[i] > 0.0 and hand_health[i] > 0:
 			wrist.global_position = (arm["hand"] as Node3D).global_position + Vector3(0, 0.5, 0)
 		else:
 			wrist.position = Vector3(0, -30, 0)

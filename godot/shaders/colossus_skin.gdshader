@@ -20,10 +20,10 @@ void fragment() {
     float grain = tri(grain_tex, local * 0.42).r;
     float wide = tri(grain_tex, local * 0.09).r;
     float vein = tri(vein_tex, local * 0.16).r;
-    float crease = 1.0 - smoothstep(0.02, 0.16, abs(vein - 0.5));
-    vec3 color = mix(deep, pale, smoothstep(0.3, 0.9, wide));
-    color *= 0.55 + grain * 0.65;
-    color = mix(color, deep * 0.6, crease * 0.75);
+    float crease = 1.0 - smoothstep(0.01, 0.07, abs(vein - 0.5));
+    vec3 color = mix(deep, pale, smoothstep(0.2, 1.0, wide));
+    color *= 0.75 + grain * 0.38;
+    color = mix(color, deep * 0.7, crease * 0.6);
     ALBEDO = mix(color, vec3(0.75, 0.12, 0.1), flash);
     ROUGHNESS = 0.42 + grain * 0.35;
     SPECULAR = 0.45;

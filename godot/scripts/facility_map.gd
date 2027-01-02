@@ -242,10 +242,6 @@ func _build_room_furnishings() -> void:
 		var dx := -12.0 + float(i) * 2.5
 		_box(self, "DeconFrame_%d" % i, Vector3(1.9, 3.4, 0.22), Vector3(dx, 1.7, -85.0), trim)
 		_box(self, "DeconPanel_%d" % i, Vector3(1.3, 2.6, 0.08), Vector3(dx, 1.7, -84.82), glass)
-	for i in range(4):
-		var sx := 7.0 + float(i) * 1.65
-		_box(self, "SpecimenLocker_%d" % i, Vector3(1.25, 3.3, 1.1), Vector3(sx, 1.65, -85.0), dark_metal)
-		_box(self, "SpecimenWindow_%d" % i, Vector3(0.82, 2.1, 0.08), Vector3(sx, 1.8, -84.42), glass)
 
 func _build_deep_rooms() -> void:
 	var rng := RandomNumberGenerator.new()

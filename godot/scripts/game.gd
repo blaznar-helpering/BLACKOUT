@@ -197,10 +197,10 @@ func _build_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.3, 0.36, 0.46)
 	var brightness := float(SaveManager.get_setting("brightness", 1.0))
-	environment.ambient_light_energy = 0.5 * brightness
+	environment.ambient_light_energy = 0.75 * brightness
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.012, 0.018, 0.028)
-	environment.fog_density = 0.022
+	environment.fog_density = 0.018
 	world.environment = environment
 	if SaveManager.get_graphics_preset() == "Ultra":
 		ULTRA.environment(environment)

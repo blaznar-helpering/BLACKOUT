@@ -167,7 +167,7 @@ func _rooms() -> void:
 	var glass := _mat(Color(0.25, 0.8, 0.6, 0.2))
 	var cap := _mat(Color(0.1, 0.11, 0.12), 0.0, 0.7)
 	var flesh := _mat(Color(0.05, 0.08, 0.07))
-	for spot in [Vector3(15.5, 0, -81.0), Vector3(15.5, 0, -85.0), Vector3(15.5, 0, -89.0), Vector3(15.5, 0, -135.0), Vector3(15.5, 0, -143.0), Vector3(8.0, 0, -144.5)]:
+	for spot in [Vector3(9.5, 0, -81.0), Vector3(12.8, 0, -81.0), Vector3(16.1, 0, -81.0), Vector3(9.5, 0, -89.0), Vector3(12.8, 0, -89.0), Vector3(16.1, 0, -89.0), Vector3(15.5, 0, -135.0), Vector3(15.5, 0, -143.0), Vector3(8.0, 0, -144.5)]:
 		_tube(0.95, 0.35, spot + Vector3(0, 0.17, 0), cap)
 		_tube(0.95, 0.3, spot + Vector3(0, 3.4, 0), cap)
 		_tube(0.8, 2.9, spot + Vector3(0, 1.8, 0), glass)

@@ -54,7 +54,7 @@ func _run() -> void:
 	await _shot(game, "06e_sector", Vector3(0, 0.1, -20), 0.0, 0.03)
 	await _shot(game, "06f_wreck", Vector3(-1, 0.1, -43), 0.12, -0.08)
 	await _shot(game, "06g_signs", Vector3(2.4, 0.1, -79), 0.55, 0.22)
-	await _shot(game, "06h_specimens", Vector3(7, 0.1, -85), -PI * 0.5, 0.05)
+	await _shot(game, "06h_specimens", Vector3(6, 0.1, -85), -PI * 0.5, 0.05)
 	await _shot(game, "06i_darkroom", Vector3(-11.5, 0.1, -132), 0.0, 0.0)
 	await _shot(game, "06c_exit_closed", Vector3(0, 0.1, -154), 0.0, 0.03)
 	game.player.global_position = Vector3(0, 0.1, -159)

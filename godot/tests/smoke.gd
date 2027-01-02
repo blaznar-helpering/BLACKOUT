@@ -42,6 +42,42 @@ func _hit(game: Node3D, from: Vector3, to: Vector3) -> bool:
 	query.exclude = [game.player.get_rid()]
 	return not game.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
+# Stand in front of a real forest tree and press USE, bare handed and with the hatchet.
+func _punch(game: Node3D) -> bool:
+	var trunks: Array = get_nodes_in_group("tree")
+	if trunks.is_empty():
+		print("NO TREES")
+		return false
+	var saves := root.get_node("SaveManager")
+	game.backpack.slots[game.backpack.selected] = ""
+	var tried := 0
+	for body in trunks:
+		for shape in body.get_children():
+			var at: Vector3 = shape.global_position
+			game.player.global_position = Vector3(at.x, game.wilds.height_at(at.x, at.z + 1.8) + 0.05, at.z + 1.8)
+			game.player.rotation.y = 0.0
+			game.player.camera.rotation.x = 0.0
+			game.player.force_update_transform()
+			var before := int(saves.current_save.get("inventory", {}).get("timber", 0))
+			var health: float = game.health
+			game._use_focused_object()
+			var gained := int(saves.current_save.get("inventory", {}).get("timber", 0)) - before
+			if gained == 1:
+				var lost: float = health - game.health
+				game.backpack.add("hatchet", 1)
+				game.backpack.assign("hatchet", game.backpack.selected)
+				health = game.health
+				before += 1
+				game._use_focused_object()
+				var chopped := int(saves.current_save.get("inventory", {}).get("timber", 0)) - before
+				print("PUNCH timber=1 lost=%.2f | AXE timber=%d lost=%.2f" % [lost, chopped, health - game.health])
+				return is_equal_approx(lost, 0.2) and chopped == 3 and is_equal_approx(health, game.health)
+			tried += 1
+			if tried > 30:
+				print("PUNCH FAILED")
+				return false
+	return false
+
 func _check(game: Node3D) -> bool:
 	var good := true
 	if game.wilds != null:
@@ -55,6 +91,7 @@ func _check(game: Node3D) -> bool:
 					good = false
 		print("CORES ", game.wilds.cores.size(), " | ", game.wilds.objective_text())
 		good = good and game.wilds.cores.size() == 3
+		good = _punch(game) and good
 	elif game.levels != null and game.levels.chapter == 3:
 		for i in range(2, game.levels.samples.size() - 2, 2):
 			var p: Vector3 = game.levels.point(i)
