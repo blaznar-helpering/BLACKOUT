@@ -437,6 +437,9 @@ func _build_vegetation() -> void:
 			var pines: Array = []
 			var broads: Array = []
 			var body := StaticBody3D.new()
+			# Trunks get their own body so they can be punched for timber.
+			var trunks := StaticBody3D.new()
+			trunks.add_to_group("tree")
 			var gx := 0.0
 			while gx < CELL:
 				var gz := 0.0
@@ -454,9 +457,10 @@ func _build_vegetation() -> void:
 					var shape := CollisionShape3D.new()
 					shape.shape = trunk_shape
 					shape.position = where.origin + Vector3(0, 2.4, 0)
-					body.add_child(shape)
+					trunks.add_child(shape)
 				gx += 11.2
 			add_child(body)
+			add_child(trunks)
 			_scatter(meshes[0], center, pines, 0.0, near, true)
 			_scatter(meshes[1], center, pines, near, far)
 			_scatter(meshes[2], center, broads, 0.0, near, true)

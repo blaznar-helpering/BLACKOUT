@@ -21,6 +21,7 @@ var exhaustion_seconds := 0.0
 var survival_dead := false
 var health := 100.0
 var health_label: Label
+var wood_sound: AudioStreamPlayer
 var survival_label: Label
 var building_panel: PanelContainer
 var placed_structures: Array = []
@@ -91,6 +92,9 @@ func _ready() -> void:
 		add_child(survival)
 		survival.setup(self)
 		_restore_structures()
+		wood_sound = AudioStreamPlayer.new()
+		wood_sound.stream = SOUND.knock()
+		add_child(wood_sound)
 	elif chapter >= 3:
 		levels = LEVELS_SCRIPT.new()
 		add_child(levels)
@@ -240,30 +244,31 @@ func _build_facility_map() -> void:
 	await facility.call("build", SURFACE_SHADER, SaveManager.get_graphics_preset(), float(SaveManager.get_setting("brightness", 1.0)))
 
 func _build_spawn_console() -> void:
+	# A standing terminal against the left wall, out of the way.
 	var console := StaticBody3D.new()
 	console.name = "SpawnWelcomeConsole"
-	console.position = Vector3(0.0, 1.25, -3.2)
+	console.position = Vector3(-3.35, 0.0, -3.2)
 	console.add_to_group("interactable")
-	console.set_meta("interaction_text", "INTAKE TERMINAL — FACILITY ORIENTATION")
+	console.set_meta("interaction_text", "INTAKE TERMINAL — SUBJECT ARRIVED 00:47. VEHICLE COLLISION. DO NOT TELL HIM.")
 	var shape_node := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.8, 2.2, 0.55)
+	shape.size = Vector3(0.7, 1.7, 1.2)
 	shape_node.shape = shape
+	shape_node.position.y = 0.85
 	console.add_child(shape_node)
 	add_child(console)
-	var screen := MeshInstance3D.new()
-	var screen_mesh := BoxMesh.new()
-	screen_mesh.size = Vector3(1.1, 0.65, 0.08)
-	screen.mesh = screen_mesh
-	screen.position = Vector3(0.0, 1.35, -2.88)
-	screen.material_override = _material(Color(0.03, 0.07, 0.08), 0.35, 0.3, Color(0.02, 0.09, 0.1))
-	add_child(screen)
+	var metal := _material(Color(0.05, 0.06, 0.07), 0.6, 0.4)
+	_add_box(console, "Foot", Vector3(0.5, 0.06, 1.0), Vector3(0, 0.03, 0), metal)
+	_add_box(console, "Pillar", Vector3(0.18, 0.95, 0.3), Vector3(-0.1, 0.5, 0), metal)
+	_add_box(console, "Desk", Vector3(0.6, 0.08, 1.15), Vector3(0.03, 1.0, 0), metal)
+	_add_box(console, "Screen", Vector3(0.08, 0.55, 0.9), Vector3(-0.2, 1.4, 0), metal)
+	_add_box(console, "Glass", Vector3(0.02, 0.45, 0.8), Vector3(-0.15, 1.4, 0), _material(Color(0.02, 0.12, 0.13), 0.2, 0.2, Color(0.03, 0.22, 0.22)))
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0.0, 2.0, -2.4)
-	lamp.light_color = Color(0.6, 0.8, 0.85)
-	lamp.light_energy = 0.55
-	lamp.omni_range = 4.0
-	add_child(lamp)
+	lamp.position = Vector3(0.5, 1.5, 0)
+	lamp.light_color = Color(0.5, 0.85, 0.85)
+	lamp.light_energy = 0.35
+	lamp.omni_range = 3.0
+	console.add_child(lamp)
 
 func _build_spawn_rear_hub() -> void:
 	# Extend the intake side of spawn into a complete, walkable arrival hall.
@@ -498,9 +503,11 @@ func _use_focused_object() -> void:
 		body_model.use_animation(true)
 		return
 	var target := hit.get("collider") as Node
-	var useful := target.is_in_group("resource_node") or target.is_in_group("survival_use") or target.is_in_group("action") or target.is_in_group("log") or target.is_in_group("interactable")
+	var useful := target.is_in_group("tree") or target.is_in_group("resource_node") or target.is_in_group("survival_use") or target.is_in_group("action") or target.is_in_group("log") or target.is_in_group("interactable")
 	body_model.use_animation(not useful)
-	if target != null and target.is_in_group("resource_node"):
+	if target != null and target.is_in_group("tree"):
+		_punch_tree(hit["position"])
+	elif target != null and target.is_in_group("resource_node"):
 		_gather(target)
 	elif target != null and target.is_in_group("action"):
 		var action: Callable = target.get_meta("action")
@@ -515,6 +522,56 @@ func _use_focused_object() -> void:
 		_set_status_message(str(target.get_meta("interaction_text", "INTERACTION COMPLETE")))
 	else:
 		pass
+
+const PUNCH_COST := 0.2 # Percent of health lost per bare-handed (or non-axe) hit on wood.
+
+# Any tree gives timber. Bare hands pay for it in skin; the hatchet does not.
+func _punch_tree(at: Vector3) -> void:
+	if Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length() > 4.0:
+		_set_status_message("GET CLOSER TO THE TREE")
+		return
+	var axe: bool = backpack.held() == "hatchet"
+	var amount := 3 if axe else 1
+	survival.give("timber", amount)
+	_chips(at)
+	wood_sound.pitch_scale = randf_range(0.85, 1.15)
+	wood_sound.play()
+	var total := int(SaveManager.current_save.get("inventory", {}).get("timber", 0))
+	if axe:
+		_set_status_message("CHOP!  +%d TIMBER  (%d)" % [amount, total])
+	else:
+		_set_health(health - PUNCH_COST)
+		_set_status_message("+1 TIMBER  (%d)   YOUR KNUCKLES HURT  -%.1f%%" % [total, PUNCH_COST])
+		if health <= 0.0:
+			death_reason = "Punched one tree too many"
+			_survival_death()
+
+func _set_health(value: float) -> void:
+	health = clampf(value, 0.0, 100.0)
+	if is_instance_valid(health_label):
+		# One decimal place, so small losses show.
+		health_label.text = "HEALTH %s%%" % (str(int(health)) if is_equal_approx(health, roundf(health)) else "%.1f" % health)
+
+func _chips(at: Vector3) -> void:
+	var piece := BoxMesh.new()
+	piece.size = Vector3(0.05, 0.02, 0.09)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.55, 0.38, 0.2)
+	piece.material = wood
+	var burst := CPUParticles3D.new()
+	burst.mesh = piece
+	burst.amount = 14
+	burst.one_shot = true
+	burst.explosiveness = 1.0
+	burst.lifetime = 0.7
+	burst.spread = 70.0
+	burst.initial_velocity_min = 1.0
+	burst.initial_velocity_max = 3.0
+	burst.gravity = Vector3(0, -9, 0)
+	add_child(burst)
+	burst.global_position = at
+	burst.emitting = true
+	get_tree().create_timer(1.5, false).timeout.connect(burst.queue_free)
 
 func _build_chapter_objectives() -> void:
 	var inventory: Dictionary = SaveManager.current_save.get("inventory", {})
@@ -876,7 +933,7 @@ func consume(item: String) -> void:
 	match item:
 		"bandage":
 			health = minf(100.0, health + 35.0)
-			health_label.text = "HEALTH %d%%" % int(health)
+			_set_health(health)
 			animation = "heal"
 		"boiled_water":
 			hydration = minf(100.0, hydration + 30.0)
@@ -1108,8 +1165,9 @@ func _gather(target: Node) -> void:
 		"water":
 			survival.drink_dirty()
 		"timber":
-			_set_status_message("CHOP!" if uses > 0 else "TIMBER! PICK UP THE LOGS")
+			_punch_tree((target as Node3D).global_position + Vector3(0, 0.3, 0))
 			if uses == 0:
+				_set_status_message("TIMBER! PICK UP THE LOGS")
 				_fell_tree(target as Node3D)
 				return
 		"pebbles":
@@ -1329,8 +1387,7 @@ func _damage(amount: float, reason_text: String) -> void:
 		if is_instance_valid(body_model):
 			body_model.play("hurt")
 	health = maxf(0.0, health - amount)
-	if is_instance_valid(health_label):
-		health_label.text = "HEALTH %d%%" % int(health)
+	_set_health(health)
 	if health <= 0.0:
 		death_reason = reason_text
 		_survival_death()

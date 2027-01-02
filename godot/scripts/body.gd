@@ -13,6 +13,8 @@ var swing := 0.0
 var was_on_floor := true
 var thud: AudioStreamPlayer
 var footstep: AudioStreamPlayer
+var step_sounds := {}
+var last_take := -1
 var last_stride := 0
 var hands: Array[Skeleton3D] = []
 var curl := [0.25, 0.25]
@@ -81,8 +83,6 @@ func _ready() -> void:
 	thud.stream = _thud_sound()
 	add_child(thud)
 	footstep = AudioStreamPlayer.new()
-	footstep.stream = preload("res://scripts/sound.gd").step()
-	footstep.volume_db = -6.0
 	add_child(footstep)
 	tool_root = Node3D.new()
 	tool_root.position = Vector3(-0.015, -0.005, -0.085)
@@ -271,6 +271,30 @@ func curl_hands() -> void:
 			var rest := skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
 			skeleton.set_bone_pose_rotation(i, rest * Quaternion(Vector3(0, 0, 1), angle * mirror))
 
+func _surface() -> String:
+	var chapter := int(SaveManager.current_save.get("chapter", 1))
+	var at := player.global_position
+	if chapter == 1:
+		# The loading end and the airlock are steel plate.
+		return "metal" if at.z < -150.0 else "concrete"
+	if chapter == 2:
+		return "water" if at.y < -0.85 else "grass"
+	return "gravel"
+
+func _footfall(volume: float) -> void:
+	var surface := _surface()
+	if not step_sounds.has(surface):
+		step_sounds[surface] = preload("res://scripts/sound.gd").steps(surface)
+	var takes: Array = step_sounds[surface]
+	var take := randi() % takes.size()
+	if take == last_take:
+		take = (take + 1) % takes.size()
+	last_take = take
+	footstep.stream = takes[take]
+	footstep.volume_db = volume
+	footstep.pitch_scale = randf_range(0.93, 1.07)
+	footstep.play()
+
 # Goes 0 -> 1 -> 0 between the two times.
 func _pulse(t: float, start: float, end: float) -> float:
 	return sin(clampf((t - start) / (end - start), 0.0, 1.0) * PI)
@@ -289,11 +313,11 @@ func _physics_process(delta: float) -> void:
 	var stride := int(walk / PI)
 	if stride != last_stride and grounded and speed > 0.4:
 		last_stride = stride
-		footstep.pitch_scale = randf_range(0.85, 1.15)
-		footstep.play()
+		_footfall(-7.0 + sprint * 5.0)
 	var step := sin(walk) * amount
 	if grounded and not was_on_floor:
 		thud.play()
+		_footfall(0.0)
 		land = 1.0
 	was_on_floor = grounded
 	land = maxf(0.0, land - delta * 3.5)

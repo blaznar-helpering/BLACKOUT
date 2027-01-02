@@ -13,6 +13,7 @@ func build(shader: Shader, graphics_preset: String, light_brightness: float) -> 
 	_build_central_spine()
 	_build_side_wings()
 	_build_room_furnishings()
+	add_child(preload("res://scripts/facility_detail.gd").new())
 	_build_lighting()
 	# Yield between batches so Android can render and process input.
 	for i in range(pending_boxes.size()):
@@ -29,11 +30,11 @@ var indicator: Material
 var glass: Material
 var floor_mat: Material
 
-func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) -> Material:
+func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK, kind := "panel", scale := 0.4) -> Material:
 	var material := ShaderMaterial.new()
 	material.shader = surface_shader
-	material.set_shader_parameter("detail_tex", preload("res://scripts/textures.gd").surface("panel"))
-	material.set_shader_parameter("tex_scale", 0.4)
+	material.set_shader_parameter("detail_tex", preload("res://scripts/textures.gd").surface(kind))
+	material.set_shader_parameter("tex_scale", scale)
 	material.set_shader_parameter("base_color", Color(color.r * 2.0, color.g * 2.0, color.b * 2.0))
 	material.set_shader_parameter("metalness", metallic)
 	material.set_shader_parameter("surface_roughness", roughness)
@@ -41,8 +42,8 @@ func _mat(color: Color, metallic: float, roughness: float, glow := Color.BLACK) 
 	return material
 
 func _build_materials() -> void:
-	concrete = _mat(Color(0.105, 0.145, 0.16), 0.22, 0.78)
-	floor_mat = _mat(Color(0.065, 0.09, 0.105), 0.35, 0.48)
+	concrete = _mat(Color(0.125, 0.14, 0.135), 0.1, 0.85, Color.BLACK, "wall", 0.3)
+	floor_mat = _mat(Color(0.075, 0.08, 0.085), 0.35, 0.42, Color.BLACK, "plate", 0.5)
 	dark_metal = _mat(Color(0.022, 0.035, 0.045), 0.72, 0.34)
 	trim = _mat(Color(0.13, 0.14, 0.15), 0.62, 0.38)
 	indicator = _mat(Color(0.14, 0.17, 0.18), 0.1, 0.5, Color(0.22, 0.27, 0.3))
