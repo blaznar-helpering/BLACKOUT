@@ -32,6 +32,9 @@ func _shot(game: Node, name: String, pos: Vector3, yaw: float, pitch: float) -> 
 func _run() -> void:
 	await _wait(0.5)
 	var saves := root.get_node("SaveManager")
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _wait(3.0)
+	root.get_texture().get_image().save_png("res://../shots/00_menu.png")
 	saves.set_setting("graphics_preset", "Ultra")
 	saves.new_game()
 	saves.current_save["inventory"] = {"security_keycard": 1, "timber": 40}

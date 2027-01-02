@@ -5,6 +5,7 @@ var content: VBoxContainer
 var status_label: Label
 
 func _ready() -> void:
+	get_tree().root.theme = preload("res://scripts/ui.gd").theme()
 	_build_main_menu()
 
 func _clear_screen() -> void:
@@ -22,13 +23,10 @@ func _make_screen(title_text: String) -> VBoxContainer:
 	backdrop.color = Color(0.025, 0.035, 0.045, 1.0)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var backdrop_material := ShaderMaterial.new()
+	backdrop_material.shader = preload("res://shaders/menu.gdshader")
+	backdrop.material = backdrop_material
 	add_child(backdrop)
-
-	var shade := ColorRect.new()
-	shade.color = Color(0.005, 0.008, 0.012, 0.28)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
 
 	var title := Label.new()
 	title.text = title_text
@@ -77,16 +75,6 @@ func _add_button(label_text: String, callback: Callable, disabled := false) -> B
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.disabled = disabled
 	button.add_theme_font_size_override("font_size", 17)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.055, 0.09, 0.11, 1)
-	normal.border_color = Color(0.12, 0.48, 0.52, 0.8)
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(5)
-	button.add_theme_stylebox_override("normal", normal)
-	var hover := normal.duplicate()
-	hover.bg_color = Color(0.08, 0.19, 0.21, 1)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
 	button.pressed.connect(callback)
 	content.add_child(button)
 	return button
@@ -107,7 +95,7 @@ func _build_main_menu() -> void:
 	_add_button("SETTINGS", _build_settings)
 	_add_button("CREDITS", _build_credits)
 	status_label = Label.new()
-	status_label.text = "EARLY GODOT 4 DEVELOPMENT BUILD"
+	status_label.text = "CHAPTER BUILD"
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size", 10)
 	status_label.add_theme_color_override("font_color", Color(0.35, 0.47, 0.5))
