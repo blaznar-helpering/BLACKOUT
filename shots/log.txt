@@ -1,0 +1,47 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+
+SHOT 01_spawn y=-0.05 floor=true
+SHOT 02_body y=-0.05 floor=true
+SHOT 03_room_west y=-0.05 floor=true
+SHOT 04_room_doorway y=-0.05 floor=true
+SHOT 05_corridor_end y=-0.05 floor=true
+SHOT 06_deep_room y=-0.05 floor=true
+SHOT 06b_deep_room y=-0.05 floor=true
+SHOT 06e_sector y=-0.05 floor=true
+SHOT 06f_wreck y=-0.05 floor=true
+SHOT 06g_signs y=-0.05 floor=true
+SHOT 06h_specimens y=-0.05 floor=true
+SHOT 06i_darkroom y=-0.05 floor=true
+SHOT 06c_exit_closed y=-0.05 floor=true
+SHOT 06d_exit_open y=-0.05 floor=true
+AFTER EXIT chapter=2 pos=(0.0, 0.000137, 0.0) floor=true
+SHOT 07_forest y=0.00 floor=true
+SHOT hold_hatchet y=0.00 floor=true
+SHOT hold_pickaxe y=0.00 floor=true
+SHOT hold_spear y=0.00 floor=true
+SHOT hold_knife y=0.00 floor=true
+SHOT 08_trail y=-0.91 floor=true
+SHOT 09_river y=1.28 floor=true
+SHOT 10_lake y=0.33 floor=true
+SHOT 11_ranger y=-0.13 floor=true
+SHOT 12_truck y=0.07 floor=true
+SHOT 13_ruins y=0.00 floor=true
+SHOT 14_door y=0.00 floor=true
+FPS 6 draws 133 tris 152182
+SHOT 15_tunnel y=0.00 floor=true
+SHOT 16_chamber y=8.78 floor=true
+SHOT 17_arm y=18.39 floor=true
+SHOT 18_upper y=25.14 floor=true
+SHOT 19_dormant y=0.00 floor=true
+SHOT 20_awake y=0.00 floor=true
+SHOT 21_front y=0.00 floor=true
+SHOT 22_close y=0.00 floor=true
+SHOT 23_side y=0.00 floor=true
+SHOT 24_back y=0.00 floor=true
+SHOT 25_hand_down y=0.00 floor=true
+SHOT 26_shattered y=0.00 floor=true
+SHOT 27_crippled y=0.00 floor=true
+SHOT 28_dead y=0.00 floor=true
