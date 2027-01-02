@@ -92,6 +92,7 @@ func _build_main_menu() -> void:
 	content.add_child(info)
 	_add_button("CONTINUE", _continue_game, not SaveManager.has_save())
 	_add_button("NEW GAME", _start_new_game)
+	_add_button("FIGHT THE COLOSSUS (TEST)", _test_colossus)
 	_add_button("SETTINGS", _build_settings)
 	_add_button("CREDITS", _build_credits)
 	status_label = Label.new()
@@ -116,6 +117,23 @@ func _start_new_game() -> void:
 	SaveManager.new_game()
 	SaveManager.set_world_flag("play_intro", true)
 	_enter_game_with_loading()
+
+# A shortcut to Chapter 4 for testing. It uses the one save slot, so ask first.
+func _test_colossus() -> void:
+	var begin := func() -> void:
+		SaveManager.new_game()
+		SaveManager.set_checkpoint(4, "The Colossus", "colossus_cave", Vector3.ZERO)
+		SaveManager.set_inventory_item("pickaxe", 1)
+		SaveManager.set_inventory_item("bandage", 3)
+		_enter_game_with_loading()
+	if not SaveManager.has_save():
+		begin.call()
+		return
+	var confirmation := ConfirmationDialog.new()
+	confirmation.dialog_text = "This replaces your current save. Jump to the Colossus?"
+	confirmation.confirmed.connect(begin)
+	add_child(confirmation)
+	confirmation.popup_centered()
 
 func _continue_game() -> void:
 	if not SaveManager.has_save():

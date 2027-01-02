@@ -23,6 +23,24 @@ static func surface(kind: String) -> ImageTexture:
 					value *= 0.45
 				elif (x % 128 - 12) * (x % 128 - 12) + (y % 128 - 12) * (y % 128 - 12) < 12:
 					value *= 1.35
+			elif kind == "wall":
+				# Poured concrete: form seams, bolt holes and water stains.
+				value = 0.78 + noise.get_noise_2d(x, y) * 0.22 + rng.randf_range(-0.04, 0.04)
+				value -= maxf(0.0, noise.get_noise_2d(x * 6.0, y * 0.35)) * 0.4
+				if y % 128 < 2 or x < 2:
+					value *= 0.55
+				elif (x % 128 - 20) * (x % 128 - 20) + (y % 128 - 20) * (y % 128 - 20) < 10:
+					value *= 0.4
+			elif kind == "plate":
+				# Tread plate with raised dashes.
+				value = 0.62 + noise.get_noise_2d(x * 2.0, y * 2.0) * 0.25 + rng.randf_range(-0.05, 0.05)
+				var flip := (x / 32 + y / 32) % 2 == 0
+				var u := x % 32 if flip else y % 32
+				var v := y % 32 if flip else x % 32
+				if u > 6 and u < 26 and v > 13 and v < 19:
+					value *= 1.35
+				if x % 128 < 2 or y % 128 < 2:
+					value *= 0.4
 			elif kind == "ground" and rng.randf() < 0.03:
 				value *= 1.5
 			elif kind == "rock":
